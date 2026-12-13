@@ -1122,7 +1122,7 @@ const fmtShort = d => d.toLocaleDateString("en-US", {month:"short", day:"numeric
 
 /* ---------- state ---------- */
 let db = null, mode = "connecting", inflight = 0, gVer = 0, rSig = "", gSig = "";
-let settings = {names:"", date:"", church:"", reception:"", sameVenue:true, seats:10, tables:[], budget:null, guests:50, tier:"lo", area:"mm", look:null};
+let settings = {planStart:"", names:"", date:"", church:"", reception:"", sameVenue:true, seats:10, tables:[], budget:null, guests:50, tier:"lo", area:"mm", look:null};
 let state = {}, exists = new Set();
 const overlay = {}, deleting = new Set(), sDirty = new Set(), pend = {}, queues = {};
 const ui = {view:"timeline", filter:"all", q:"", expanded:new Set(), showRemoved:false, budOpen:new Set()};
@@ -1168,7 +1168,41 @@ function merged(){
   }
   return out;
 }
+PHASES.forEach(p => { p.baseMin = p.min; p.baseLabel = p.label; p.baseShort = p.short; });
+const LONG_PH = ["m12", "m9", "m6", "m4", "m2"];
+const fmtMD = d => d.toLocaleDateString("en-US", {month:"short", day:"numeric"});
+// Fit the long-lead stages into the time between the day planning starts and the wedding.
+function fitPhases(){
+  const w = parseDate(settings.date), ps = parseDate(settings.planStart);
+  const A = w && ps ? daysBetween(ps, w) : 0;
+  const fit = A > 60 && A < 456;
+  const k = fit ? (A - 60) / (456 - 60) : 1;
+  let from = ps;
+  for (const p of PHASES){
+    let min = p.baseMin, label = p.baseLabel, short = p.baseShort;
+    if (fit && LONG_PH.indexOf(p.id) >= 0){
+      min = Math.round(60 + (p.baseMin - 60) * k);
+      const to = addDays(w, -min);
+      label = short = fmtMD(from) + " to " + fmtMD(to);
+      from = to;
+    }
+    Object.assign(p, {min, label, short}); Object.assign(PH[p.id], {min, label, short});
+  }
+  const ao = $("add-phase"); if (ao) for (const o of ao.options){ const q = PH[o.value]; if (q) o.textContent = q.label; }
+  if (ui.view === "timeline") for (const p of PHASES){
+    const b = navBtns[p.id], a = b && b.querySelector(".n-label"); if (a && a.textContent !== p.label) a.textContent = p.label;
+    const s = sections[p.id], n = s && s.el && s.el.querySelector(".gh-name"); if (n && n.textContent !== p.label) n.textContent = p.label;
+  }
+  const cd = document.querySelector(".countdown"); if (cd){
+    let n = $("plan-note");
+    if (fit){
+      if (!n){ n = document.createElement("div"); n.id = "plan-note"; n.className = "cd-date"; n.style.marginTop = "8px"; cd.append(n); }
+      n.textContent = "Planning starts " + fmtShort(ps) + ". Stages are fitted to your " + A + " days.";
+    } else if (n) n.remove();
+  }
+}
 function wedInfo(){
+  fitPhases();
   const w = parseDate(settings.date);
   if (!w) return null;
   const left = daysBetween(today(), w);
@@ -1787,6 +1821,7 @@ function applySettings(d){
     guests: typeof d.guests === "number" && d.guests >= 1 && d.guests <= 3000 ? Math.round(d.guests) : 50,
     tier: TIERS.includes(d.tier) ? d.tier : "lo",
     area: d.area === "prov" ? "prov" : "mm",
+    planStart: parseDate(d.planStart) ? d.planStart : "",
     look: d.look && typeof d.look === "object" ? cleanLook(d.look) : null,
   };
   if (s.sameVenue) s.reception = s.church;
@@ -3747,11 +3782,12 @@ function exSeating(){
 
 /* ---------- connect ---------- */
 const LOCAL_KEY = "cwp-local-v1";
-const SEED = {"settings":{"area":"mm","budget":200000,"church":"","date":"2027-07-12","guests":100,"look":{"bestman":"suit","custom":["#8FA98C","#E0AFA6","#F4EFE3","#C9A66B"],"fabric":"satin","gm":"suit","gmColor":"second","gown":"ball","groom":"suit","groomColor":"burgundy","hair":"waves","headpiece":"longveil","letter":"script","maid":"mix","maidColor":"second","moh":"match","mohColor":"main","neck":"sweetheart","palette":"sagefern","recVenue":"hall","sleeve":"none","sponsor":"suit","sponsorColor":"main","style":"garden","train":"sweep","venue":"garden"},"names":"Mark & Kathryn","reception":"","sameVenue":true,"seats":10,"tables":[],"tier":"lo"},"suppliers":{"smx4qabg2q8sb":{"cat":"ceremony","contact":"","created":1796131443314,"name":"Grace Hill Cafe","notes":"","quote":null,"status":"considering"},"smwui3hntxaj4":{"cat":"caterer","contact":"","created":1795513026089,"name":"Kubiertos Catering","notes":"","quote":61000,"status":"considering"},"smwuekzo6dbqg":{"cat":"ceremony","contact":"","created":1795507124118,"name":"CCF Makati","notes":"","quote":null,"status":"considering"},"smx4qaqrox5v8":{"cat":"ceremony","contact":"","created":1796131463172,"name":"Purple Avenue","notes":"","quote":null,"status":"considering"},"smwueowiavbg6":{"cat":"caterer","contact":"","created":1795507306642,"name":"Febondi Catering","notes":"","quote":61000,"status":"considering"},"smwukwp7k6nhu":{"cat":"caterer","contact":"","created":1795517748128,"name":"Catering Trio","notes":"Free venue","quote":81000,"status":"considering"},"smwueqwdrml06":{"cat":"caterer","contact":"","created":1795507399791,"name":"Manyaman Eat All You Can","notes":"","quote":54200,"status":"considering"},"smwueq2xx7204":{"cat":"caterer","contact":"","created":1795507361637,"name":"A&M Events and Catering","notes":"","quote":34900,"status":"considering"}},"items":{"ch07":{"done":true}}};
+const SEED = {"settings":{"planStart":"2026-12-13","area":"mm","budget":200000,"church":"","date":"2027-07-12","guests":100,"look":{"bestman":"suit","custom":["#8FA98C","#E0AFA6","#F4EFE3","#C9A66B"],"fabric":"satin","gm":"suit","gmColor":"second","gown":"ball","groom":"suit","groomColor":"burgundy","hair":"waves","headpiece":"longveil","letter":"script","maid":"mix","maidColor":"second","moh":"match","mohColor":"main","neck":"sweetheart","palette":"sagefern","recVenue":"hall","sleeve":"none","sponsor":"suit","sponsorColor":"main","style":"garden","train":"sweep","venue":"garden"},"names":"Mark & Kathryn","reception":"","sameVenue":true,"seats":10,"tables":[],"tier":"lo"},"suppliers":{"smx4qabg2q8sb":{"cat":"ceremony","contact":"","created":1796131443314,"name":"Grace Hill Cafe","notes":"","quote":null,"status":"considering"},"smwui3hntxaj4":{"cat":"caterer","contact":"","created":1795513026089,"name":"Kubiertos Catering","notes":"","quote":61000,"status":"considering"},"smwuekzo6dbqg":{"cat":"ceremony","contact":"","created":1795507124118,"name":"CCF Makati","notes":"","quote":null,"status":"considering"},"smx4qaqrox5v8":{"cat":"ceremony","contact":"","created":1796131463172,"name":"Purple Avenue","notes":"","quote":null,"status":"considering"},"smwueowiavbg6":{"cat":"caterer","contact":"","created":1795507306642,"name":"Febondi Catering","notes":"","quote":61000,"status":"considering"},"smwukwp7k6nhu":{"cat":"caterer","contact":"","created":1795517748128,"name":"Catering Trio","notes":"Free venue","quote":81000,"status":"considering"},"smwueqwdrml06":{"cat":"caterer","contact":"","created":1795507399791,"name":"Manyaman Eat All You Can","notes":"","quote":54200,"status":"considering"},"smwueq2xx7204":{"cat":"caterer","contact":"","created":1795507361637,"name":"A&M Events and Catering","notes":"","quote":34900,"status":"considering"}},"items":{"ch07":{"done":true}}};
 function applyData(d){
   try {
     sDirty.clear();
     if (d.settings) applySettings(d.settings);
+    if (!settings.planStart) settings.planStart = SEED.settings.planStart;
     state = d.items || {}; exists = new Set(Object.keys(state));
     sState = d.suppliers || {}; sExists = new Set(Object.keys(sState));
     rState = d.roles || {}; rExists = new Set(Object.keys(rState));
