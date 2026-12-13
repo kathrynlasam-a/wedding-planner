@@ -1201,6 +1201,7 @@ function phaseWhen(p, wi){
 let raf = 0;
 function renderAll(){ gVer++; if (raf) return; raf = requestAnimationFrame(() => { raf = 0; doRender(); }); }
 function doRender(){
+  if (mode === "local") persistLocal();
   if (raf){ cancelAnimationFrame(raf); raf = 0; }
   const wi = wedInfo();
   if (!wi && ui.filter === "behind") ui.filter = "all";
@@ -1677,7 +1678,7 @@ function renderActs(r, it){
 /* ---------- saving ---------- */
 function setStatus(){
   const s = $("status");
-  if (mode === "local") s.textContent = "Not saved on this view";
+  if (mode === "local") s.textContent = "Saved on this device";
   else if (mode === "readonly") s.textContent = "View only";
   else if (mode === "connecting") s.textContent = "Connecting…";
   else s.textContent = inflight > 0 ? "Saving…" : "All changes saved";
@@ -1685,7 +1686,7 @@ function setStatus(){
 function setMode(m){
   mode = m;
   const b = $("banner");
-  if (m === "local"){ b.hidden = false; b.textContent = "Changes made on this view aren’t saved. Open the planner from your Claude artifacts while signed in to keep your progress."; }
+  if (m === "local"){ b.hidden = false; b.textContent = "Your changes are saved in this browser only. They won’t appear on other devices."; }
   else if (m === "readonly"){ b.hidden = false; b.textContent = "You can view this planner, but your changes aren’t saved. Ask the owner to give you Contributor access."; }
   else b.hidden = true;
   setStatus();
@@ -3745,8 +3746,28 @@ function exSeating(){
 }
 
 /* ---------- connect ---------- */
+const LOCAL_KEY = "cwp-local-v1";
+const SEED = {"settings":{"area":"mm","budget":200000,"church":"","date":"2027-07-12","guests":100,"look":{"bestman":"suit","custom":["#8FA98C","#E0AFA6","#F4EFE3","#C9A66B"],"fabric":"satin","gm":"suit","gmColor":"second","gown":"ball","groom":"suit","groomColor":"burgundy","hair":"waves","headpiece":"longveil","letter":"script","maid":"mix","maidColor":"second","moh":"match","mohColor":"main","neck":"sweetheart","palette":"sagefern","recVenue":"hall","sleeve":"none","sponsor":"suit","sponsorColor":"main","style":"garden","train":"sweep","venue":"garden"},"names":"Mark & Kathryn","reception":"","sameVenue":true,"seats":10,"tables":[],"tier":"lo"},"suppliers":{"smx4qabg2q8sb":{"cat":"ceremony","contact":"","created":1796131443314,"name":"Grace Hill Cafe","notes":"","quote":null,"status":"considering"},"smwui3hntxaj4":{"cat":"caterer","contact":"","created":1795513026089,"name":"Kubiertos Catering","notes":"","quote":61000,"status":"considering"},"smwuekzo6dbqg":{"cat":"ceremony","contact":"","created":1795507124118,"name":"CCF Makati","notes":"","quote":null,"status":"considering"},"smx4qaqrox5v8":{"cat":"ceremony","contact":"","created":1796131463172,"name":"Purple Avenue","notes":"","quote":null,"status":"considering"},"smwueowiavbg6":{"cat":"caterer","contact":"","created":1795507306642,"name":"Febondi Catering","notes":"","quote":61000,"status":"considering"},"smwukwp7k6nhu":{"cat":"caterer","contact":"","created":1795517748128,"name":"Catering Trio","notes":"Free venue","quote":81000,"status":"considering"},"smwueqwdrml06":{"cat":"caterer","contact":"","created":1795507399791,"name":"Manyaman Eat All You Can","notes":"","quote":54200,"status":"considering"},"smwueq2xx7204":{"cat":"caterer","contact":"","created":1795507361637,"name":"A&M Events and Catering","notes":"","quote":34900,"status":"considering"}},"items":{"ch07":{"done":true}}};
+function loadLocalData(){
+  let d = null;
+  try { const r = localStorage.getItem(LOCAL_KEY); if (r) d = JSON.parse(r); } catch (e) { d = null; }
+  if (!d) d = {settings:SEED.settings, items:SEED.items, suppliers:SEED.suppliers};
+  try {
+    if (d.settings) applySettings(d.settings);
+    state = d.items || {}; exists = new Set(Object.keys(state));
+    sState = d.suppliers || {}; sExists = new Set(Object.keys(sState));
+    rState = d.roles || {}; rExists = new Set(Object.keys(rState));
+    gState = d.guests || {}; gExists = new Set(Object.keys(gState));
+  } catch (e) {}
+}
+let persistT = 0;
+function persistLocal(){
+  clearTimeout(persistT);
+  persistT = setTimeout(() => { try { localStorage.setItem(LOCAL_KEY, JSON.stringify({settings, items:state, suppliers:sState, roles:rState, guests:gState})); } catch (e) {} }, 300);
+}
 function goLocal(){
   for (const id in overlay){ state[id] = {...(state[id] || {}), ...overlay[id]}; delete overlay[id]; }
+  loadLocalData();
   setMode("local");
   resolveReady(false);
   renderAll();
