@@ -3785,6 +3785,13 @@ async function syncCall(action, data){
   if (!j.ok) throw new Error(j.error || "sync failed");
   return j;
 }
+function syncWhy(e){
+  const m = String((e && e.message) || e);
+  if (m === "unauthorized") return "wrong token";
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "blocked: set access to Anyone and use the /exec URL";
+  if (/JSON|Unexpected token/i.test(m)) return "URL isn’t the script’s /exec link";
+  return m.slice(0, 60);
+}
 function schedulePush(){
   if (!sync.url) return;
   sync.dirty = true; syncLabel("Sheet: saving…");
@@ -3794,7 +3801,7 @@ async function syncPush(){
   if (!sync.url || sync.busy) { if (sync.url && sync.dirty) pushT = setTimeout(syncPush, 1500); return; }
   sync.busy = true; sync.dirty = false;
   try { const j = await syncCall("push", snapshot()); sync.rev = j.rev; saveSyncCfg(); syncLabel("Sheet: synced"); }
-  catch (e) { sync.dirty = true; syncLabel("Sheet: error, retrying"); pushT = setTimeout(syncPush, 15000); }
+  catch (e) { sync.dirty = true; syncLabel("Sheet: " + syncWhy(e)); pushT = setTimeout(syncPush, 15000); }
   sync.busy = false;
 }
 async function syncPull(){
@@ -3808,7 +3815,7 @@ async function syncPull(){
       setTimeout(() => { applying = false; }, 600);
     }
     syncLabel("Sheet: synced");
-  } catch (e) { syncLabel("Sheet: can’t reach"); }
+  } catch (e) { syncLabel("Sheet: " + syncWhy(e)); }
   sync.busy = false;
 }
 function setupSyncButton(){
