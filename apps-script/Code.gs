@@ -6,6 +6,8 @@
  * Last write wins: whichever side saved most recently becomes the shared copy.
  */
 const TOKEN = 'CHANGE-ME-TO-A-LONG-RANDOM-STRING';
+// Guests type this on the invitation page. Share it only with the people you invite.
+const PASSPHRASE = 'CHANGE-ME-GUEST-PASSPHRASE';
 const TABS = {settings: 'Settings', items: 'Checklist', suppliers: 'Suppliers', roles: 'Roles', guests: 'Guests'};
 
 function out(o) {
@@ -90,6 +92,7 @@ function readSettings() {
 function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return out({ok: false, error: 'bad request'}); }
+  if (req && (req.action === 'invite' || req.action === 'rsvp')) return guestAction(req);
   if (!req || req.token !== TOKEN) return out({ok: false, error: 'unauthorized'});
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -113,4 +116,97 @@ function doPost(e) {
 function onEdit(e) {
   if (e && e.range && e.range.getSheet().getName() === '_meta') return;
   bump();
+}
+
+
+/* ---------------- Guest invitation and RSVP ---------------- */
+const INVITE_DEFAULTS = [
+  ['names', 'Mark & Kathryn'],
+  ['headline', 'You are invited to our wedding'],
+  ['date', 'July 12, 2027'],
+  ['time', ''],
+  ['ceremonyVenue', 'To be announced'],
+  ['ceremonyAddress', ''],
+  ['receptionVenue', ''],
+  ['receptionAddress', ''],
+  ['schedule', ''],
+  ['dressCode', ''],
+  ['note', ''],
+  ['rsvpBy', ''],
+  ['mapUrl', ''],
+  ['contact', '']
+];
+const RSVP_HEADER = ['Received', 'Name', 'Attending', 'Guests', 'Who is coming', 'Dietary needs', 'Message'];
+
+function samePass(a, b) {
+  a = String(a || '').trim().toLowerCase();
+  b = String(b || '').trim().toLowerCase();
+  if (!b || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+function clip(v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, n); }
+function cleanRsvp(r) {
+  r = r || {};
+  const attending = r.attending === 'yes' ? 'Yes' : r.attending === 'no' ? 'No' : '';
+  let guests = parseInt(r.guests, 10);
+  if (!(guests >= 1 && guests <= 20)) guests = 1;
+  if (attending !== 'Yes') guests = 0;
+  return {name: clip(r.name, 120), attending: attending, guests: guests,
+    who: clip(r.who, 400), diet: clip(r.diet, 300), message: clip(r.message, 1000)};
+}
+function inviteSheet() {
+  let sh = ss().getSheetByName('Invite');
+  if (!sh) {
+    sh = ss().insertSheet('Invite');
+    const rows = [['setting', 'value (edit these; the invitation page shows them after the passphrase)']].concat(INVITE_DEFAULTS);
+    const r = sh.getRange(1, 1, rows.length, 2);
+    r.setNumberFormat('@');
+    r.setValues(rows);
+    sh.getRange(1, 1, 1, 2).setFontWeight('bold');
+    sh.setColumnWidth(2, 480);
+  }
+  return sh;
+}
+function readInvite() {
+  const out = {};
+  inviteSheet().getDataRange().getValues().slice(1).forEach(r => {
+    if (r[0] !== '' && r[1] !== '') out[String(r[0])] = String(r[1]);
+  });
+  return out;
+}
+function saveRsvp(c) {
+  let sh = ss().getSheetByName('RSVPs');
+  if (!sh) {
+    sh = ss().insertSheet('RSVPs');
+    sh.getRange(1, 1, 1, RSVP_HEADER.length).setValues([RSVP_HEADER]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  const row = [new Date().toISOString(), c.name, c.attending, c.guests, c.who, c.diet, c.message];
+  let target = 0;
+  const last = sh.getLastRow();
+  if (last > 1) {
+    const names = sh.getRange(2, 2, last - 1, 1).getValues();
+    for (let i = names.length - 1; i >= 0; i--) {
+      if (String(names[i][0]).trim().toLowerCase() === c.name.toLowerCase()) { target = i + 2; break; }
+    }
+  }
+  if (!target) target = last + 1;
+  const r = sh.getRange(target, 1, 1, row.length);
+  r.setNumberFormat('@');
+  r.setValues([row]);
+  return target > last ? 'new' : 'updated';
+}
+function guestAction(req) {
+  if (!samePass(req.passphrase, PASSPHRASE)) return out({ok: false, error: 'passphrase'});
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    if (req.action === 'invite') return out({ok: true, invite: readInvite()});
+    const c = cleanRsvp(req.rsvp);
+    if (!c.name) return out({ok: false, error: 'Please enter your name.'});
+    if (!c.attending) return out({ok: false, error: 'Please choose whether you can come.'});
+    return out({ok: true, status: saveRsvp(c)});
+  } finally { lock.releaseLock(); }
 }
