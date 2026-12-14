@@ -3084,7 +3084,7 @@ function cleanRole(id, raw, gm){
     declined: members.filter(m => m.rsvp === "no").length,
     pending: members.filter(m => m.rsvp === "pending").length,
     filled: members.filter(m => m.rsvp !== "no").length + legacy.length,
-    asked: raw.asked === true, notes: str(raw.notes, 1000), hidden: raw.hidden === true,
+    asked: raw.asked === true, contact: str(raw.contact, 200), flowers: str(raw.flowers, 120), notes: str(raw.notes, 1000), hidden: raw.hidden === true,
     order: tpl ? tpl.order : 1e6 + (typeof raw.created === "number" ? raw.created : 0),
   };
 }
@@ -3206,6 +3206,10 @@ function roleDetails(r){
   const needed = document.createElement("input"); needed.type = "number"; needed.min = "1"; needed.max = "40"; needed.value = String(r.needed); needed.inputMode = "numeric";
   grid.append(field("needed", "People needed", needed));
   const notes = document.createElement("input"); notes.type = "text"; notes.value = r.notes; notes.maxLength = 1000; notes.autocomplete = "off";
+  const rc = document.createElement("input"); rc.type = "text"; rc.value = r.contact; rc.maxLength = 200; rc.autocomplete = "off"; rc.placeholder = "Phone or email";
+  grid.append(field("contact", "Contact number", rc));
+  const rfl = document.createElement("input"); rfl.type = "text"; rfl.value = r.flowers; rfl.maxLength = 120; rfl.autocomplete = "off"; rfl.placeholder = "For example 1 bouquet, or 1 boutonniere";
+  grid.append(field("flowers", "Flowers for this person", rfl));
   grid.append(field("notes", "Notes", notes));
   const asked = document.createElement("input"); asked.type = "checkbox"; asked.checked = r.asked; asked.id = "r-" + r.id + "-asked"; asked.dataset.rid = r.id; asked.dataset.rf = "asked";
   const chk = el("label", "chk"); chk.append(asked, document.createTextNode("I have asked, and I’m waiting for a yes"));
@@ -3374,7 +3378,7 @@ function cleanSupplier(id, raw){
   raw = raw && typeof raw === "object" ? raw : {};
   return {
     id, cat: S_CATMAP[raw.cat] ? (settings.sameVenue && raw.cat === "reception" ? "ceremony" : raw.cat) : "extras", name: str(raw.name, 120) || "Unnamed supplier",
-    contact: str(raw.contact, 200), quote: num(raw.quote), notes: str(raw.notes, 1000),
+    contact: str(raw.contact, 200), quote: num(raw.quote), down: num(raw.down), booked: /^\d{4}-\d{2}-\d{2}$/.test(raw.booked || "") ? raw.booked : "", notes: str(raw.notes, 1000),
     status: S_STIDS.includes(raw.status) ? raw.status : "considering",
     created: typeof raw.created === "number" ? raw.created : 0,
   };
@@ -3428,7 +3432,7 @@ function supplierRow(sp, itemMap){
   const main = el("div", "g-main");
   const body = el("button", "g-body"); body.type = "button"; body.dataset.stoggle = sp.id; body.setAttribute("aria-expanded", String(open));
   body.append(el("span", "g-name", sp.name));
-  body.append(el("span", "g-meta", [sp.quote != null ? peso(sp.quote) : "No quote yet", sp.contact].filter(Boolean).join(" · ")));
+  body.append(el("span", "g-meta", [sp.quote != null ? peso(sp.quote) : "No quote yet", sp.quote != null && sp.down != null ? "Balance " + peso(Math.max(0, sp.quote - sp.down)) : "", sp.contact].filter(Boolean).join(" · ")));
   const sel = gOpts(document.createElement("select"), S_ST);
   sel.className = "g-rsvp"; sel.id = "s-" + sp.id + "-status"; sel.dataset.sid = sp.id; sel.dataset.sf = "status"; sel.value = sp.status;
   sel.setAttribute("aria-label", "Status for " + sp.name);
@@ -3444,6 +3448,10 @@ function supplierDetails(sp, itemMap){
   const cat = gOpts(document.createElement("select"), sActive().map(c => [c.id, c.label])); cat.value = sp.cat;
   const quote = document.createElement("input"); quote.type = "text"; quote.inputMode = "decimal"; quote.value = sp.quote != null ? fmtNum(sp.quote) : ""; quote.autocomplete = "off";
   grid.append(text("name", "Supplier name", sp.name === "Unnamed supplier" ? "" : sp.name, 120), field("cat", "Category", cat), field("quote", "Quote (₱)", quote), text("contact", "Phone, email, or page", sp.contact, 200));
+  const down = document.createElement("input"); down.type = "text"; down.inputMode = "decimal"; down.value = sp.down != null ? fmtNum(sp.down) : ""; down.autocomplete = "off";
+  const bd = document.createElement("input"); bd.type = "date"; bd.value = sp.booked;
+  grid.append(field("down", "Down payment (₱)", down), field("booked", "Booking date", bd));
+  if (sp.quote != null){ const bal = el("p", "g-sync", "Balance to pay: " + peso(Math.max(0, sp.quote - (sp.down || 0)))); grid.append(bal); }
   const notes = document.createElement("textarea"); notes.value = sp.notes; notes.maxLength = 1000; notes.rows = 2;
   d.append(grid, field("notes", "Notes: package, inclusions, deposit, due dates", notes));
   const c = S_CATMAP[sp.cat], it = itemMap[c.item];
@@ -3554,8 +3562,9 @@ $("s-list").addEventListener("click", e => {
 $("s-list").addEventListener("change", e => {
   const t = e.target, f = t.dataset && t.dataset.sf; if (!f) return;
   const id = t.dataset.sid; let v;
-  if (f === "quote") v = parseMoney(t.value);
+  if (f === "quote" || f === "down") v = parseMoney(t.value);
   else if (f === "notes") v = t.value.slice(0, 1000);
+  else if (f === "booked") v = /^\d{4}-\d{2}-\d{2}$/.test(t.value) ? t.value : "";
   else v = t.value.trim().slice(0, f === "contact" ? 200 : 120);
   if (f === "name" && !v){ sSkipped = true; renderAll(); return; }
   writeSupplier(id, {[f]:v});
@@ -3586,8 +3595,8 @@ function exRoles(){
 }
 function exSuppliers(){
   const list = supplierList().sort((a, b) => S_CATMAP[a.cat].order - S_CATMAP[b.cat].order || a.created - b.created);
-  return [["Category","Supplier","Status","Quote (₱)","Contact","Notes"],
-    ...list.map(s => [S_CATMAP[s.cat].label, s.name, (S_ST.find(x => x[0] === s.status) || ["", ""])[1], s.quote, s.contact, s.notes])];
+  return [["Category","Supplier","Status","Quote (₱)","Down payment (₱)","Balance (₱)","Booking date","Contact","Notes"],
+    ...list.map(s => [S_CATMAP[s.cat].label, s.name, (S_ST.find(x => x[0] === s.status) || ["", ""])[1], s.quote, s.down, s.quote != null ? Math.max(0, s.quote - (s.down || 0)) : "", s.booked, s.contact, s.notes])];
 }
 function exChecklist(){
   const items = merged().filter(i => !i.hidden).sort((a, b) => PH[a.phase].i - PH[b.phase].i || CAT[a.cat].i - CAT[b.cat].i || (a.order || 0) - (b.order || 0));
