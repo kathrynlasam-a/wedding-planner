@@ -178,6 +178,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .x-row.is-done input[type=text]{color:var(--muted);text-decoration:line-through}
 .x-del{border:0;background:transparent;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;border-radius:6px;padding:4px 8px}
 .x-del:hover{color:var(--warn)}
+.x-cer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px;font-size:14px;color:var(--ink-2)}
+.x-cer input{border:1px solid var(--line);background:var(--surface-2);border-radius:8px;padding:6px 9px;font:inherit;color:inherit}
 .x-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 @media (max-width:760px){.x-row{grid-template-columns:1fr;padding:10px 0}.x-row.x-labels{display:none}.x-del{justify-self:end}}
 
@@ -628,7 +630,7 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
       <section class="roles" id="dayof-view" aria-labelledby="dayof-title" hidden>
         <div>
           <h2 class="gh-title" id="dayof-title">Your wedding day</h2>
-          <p class="gh-meta">Plan the reception program and the music, and list what to hand to your coordinator.</p>
+          <p class="gh-meta">Plan the day hour by hour, the reception program and music, what to hand to your coordinator, and your design ideas.</p>
         </div>
         <div id="x-blocks"></div>
       </section>
@@ -2823,7 +2825,7 @@ $("look-controls").addEventListener("input", e => {
 
 /* ---------- guest list ---------- */
 const G_SIDES = [["Bride","Bride’s side"],["Groom","Groom’s side"],["Both","Both sides"]];
-const G_GROUPS = ["Family","Relatives","Friends","Church","Work","Sponsors","Entourage","Other"];
+const G_GROUPS = ["VIP","Family","Relatives","Friends","Church","Work","Sponsors","Entourage","Other"];
 const G_RSVP = [["pending","Awaiting reply"],["yes","Attending"],["no","Declined"]];
 const G_SIDE_LABEL = Object.fromEntries(G_SIDES);
 let gState = {}, gExists = new Set(), gSkipped = false, gRoleMap = {};
@@ -3744,7 +3746,7 @@ function autoSeat(){
 }
 function tRow(g, m, cur){
   const row = el("div", "g-row t-row rs-" + g.rsvp), main = el("div", "g-main"), body = el("div", "g-body");
-  body.append(el("div", "g-name", g.name), el("div", "g-meta", [g.party > 1 ? "Party of " + g.party : "1 person", G_SIDE_LABEL[g.side], g.group, g.rsvp === "no" ? "Declined" : g.rsvp === "pending" ? "Awaiting reply" : ""].filter(Boolean).join(" · ")));
+  body.append(el("div", "g-name", (g.group === "VIP" ? "★ " : "") + g.name), el("div", "g-meta", [g.party > 1 ? "Party of " + g.party : "1 person", G_SIDE_LABEL[g.side], g.group, g.rsvp === "no" ? "Declined" : g.rsvp === "pending" ? "Awaiting reply" : ""].filter(Boolean).join(" · ")));
   const sel = el("select", "t-sel"); sel.dataset.tg = g.id; sel.setAttribute("aria-label", "Seat " + g.name);
   const opt = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.append(o); };
   opt("", cur ? "Move to…" : "Choose a table");
@@ -3826,9 +3828,21 @@ function exSeating(){
 }
 
 /* ---------- connect ---------- */
-/* ---------- Day of: reception program, music, turnover list ---------- */
+/* ---------- Wedding day: schedule, reception program, music, turnover list, design ideas ---------- */
 let xState = {};
+const X_SCHEDULE = [
+  [-480,"Bride wakes up and has breakfast","Bride",""],[-450,"Hair and makeup starts for the bride","Makeup artist",""],[-420,"Bridesmaids arrive for hair and makeup","Entourage",""],
+  [-360,"Photo and video team arrives and shoots the details","Photo and video",""],[-330,"Flowers and crew meals are delivered","Florist, coordinator",""],[-300,"Groom wakes up and gets ready","Groom",""],
+  [-270,"Meal for the suppliers and both families","Everyone",""],[-240,"First look and photos with the entourage","Photo and video",""],[-210,"Groom’s photos with the groomsmen and family","Photo and video",""],
+  [-150,"Bride puts on the gown; family photos","Bride, family",""],[-90,"Groom leaves for the ceremony venue","Groom",""],[-60,"Bridal car arrives; bride leaves for the venue","Driver",""],
+  [-45,"Guests start arriving; musicians begin the prelude","Ushers, musicians",""],[-30,"Entourage lines up","Coordinator",""],[0,"Ceremony begins","Pastor",""],
+  [60,"Family and group photos","Photo and video",""],[120,"Everyone travels to the reception","Everyone",""],[150,"Guests arrive and register","Ushers",""],[180,"Reception program begins","Emcee",""],[420,"Reception ends","Emcee",""]
+];
 const X_BLOCKS = [
+  {kind:"schedule", title:"Wedding-day schedule", add:"Add a step", ceremony:true,
+   help:"A guide for the whole day. Set the ceremony time, and the times of the steps that came from the template move with it. Change a time yourself and that step stays put.",
+   cols:[["time","Time","8:00 AM","95px"],["what","What happens","Hair and makeup starts","1.6fr"],["who","Who","Makeup artist","1fr"],["notes","Notes","","1fr"]],
+   starter:X_SCHEDULE.map(r => ({off:r[0], what:r[1], who:r[2], notes:r[3]}))},
   {kind:"program", title:"Reception program", add:"Add a program item",
    help:"Plan the order of the reception with your emcee. Add times once your venue and caterer confirm the schedule.",
    cols:[["time","Time","6:00 PM","90px"],["what","What happens","Grand entrance of the couple","1.5fr"],["who","Who leads","Emcee","1fr"],["notes","Notes","","1fr"]],
@@ -3838,9 +3852,13 @@ const X_BLOCKS = [
    cols:[["moment","Moment","First dance","1fr"],["song","Song","","1.4fr"],["artist","Artist","","1fr"],["notes","Notes","","1fr"]],
    starter:["Processional (entourage)","Bride’s entrance","Signing of the marriage certificate","Recessional","Reception entrance","First dance","Dance with parents","Dinner background music","Cake cutting","Last song of the night","Songs to skip"].map(m => ({moment:m, song:"", artist:"", notes:""}))},
   {kind:"turnover", title:"Turnover list", add:"Add an item", done:true,
-   help:"Everything you hand to your coordinator before the ceremony. Tick each item once it has been handed over.",
-   cols:[["item","Item","Wedding rings","1.6fr"],["qty","Qty","1","70px"],["who","Who brings it","","1fr"]],
-   starter:["Wedding rings","Marriage license and IDs","Ceremony items you plan to use (for example veil, cord, candles, or coins)","Guest book and pen","Welcome sign and table numbers","Seating chart","Giveaways","Envelopes for supplier balances and tips","Cake topper and cake knife","Printed programs and invitation suite"].map(t => ({item:t, qty:"", who:"", done:false}))}
+   help:"Everything you hand to your coordinator before the ceremony. Label each pack, say what is inside, and tick it once it has been handed over.",
+   cols:[["item","Item or pack label","Wedding rings","1.3fr"],["qty","Qty","1","60px"],["who","Who brings it","","1fr"],["details","Instructions","Who it goes to, and when","1.3fr"]],
+   starter:["Wedding rings","Marriage license and IDs","Ceremony items you plan to use (for example veil, cord, candles, or coins)","Guest book and pen","Welcome sign and table numbers","Seating chart","Giveaways","Envelopes for supplier balances and tips","Cake topper and cake knife","Printed programs and invitation suite"].map(t => ({item:t, qty:"", who:"", details:"", done:false}))},
+  {kind:"design", title:"Design ideas", add:"Add an idea",
+   help:"Collect the look you want for each part of the wedding, then share this with your stylist, florist and cake supplier. Paste a link to a photo or Pinterest board.",
+   cols:[["area","Area","Ceremony styling","1fr"],["idea","Colors, flowers, mood","","1.5fr"],["link","Photo or board link","https://","1.2fr"]],
+   starter:["Ceremony styling","Reception styling","Bouquet and boutonnieres","Wedding cake","Invitation design","Photo booth or backdrop"].map(t => ({area:t, idea:"", link:""}))}
 ];
 function xSave(){ if (typeof mode !== "undefined" && mode === "local") persistLocal(); }
 function xRows(kind){ return Object.entries(xState).filter(([, v]) => v && v.kind === kind).sort((a, b) => (a[1].order || 0) - (b[1].order || 0) || (a[0] < b[0] ? -1 : 1)); }
@@ -3850,18 +3868,33 @@ function xNew(kind, fields){
   xState[id] = {kind, order, ...fields};
   return id;
 }
+function xCeremony(){ return (xState.x_ceremony && /^\d{2}:\d{2}$/.test(xState.x_ceremony.time)) ? xState.x_ceremony.time : "14:00"; }
+function xFmtTime(mins){
+  mins = ((Math.round(mins) % 1440) + 1440) % 1440;
+  const h24 = Math.floor(mins / 60), m = mins % 60, h12 = h24 % 12 || 12;
+  return h12 + ":" + String(m).padStart(2, "0") + " " + (h24 < 12 ? "AM" : "PM");
+}
+function xRetime(){
+  const [hh, mm] = xCeremony().split(":").map(Number), base = hh * 60 + mm;
+  for (const [, v] of xRows("schedule")) if (typeof v.off === "number") v.time = xFmtTime(base + v.off);
+}
 function seedDayOf(){
-  // First visit: fill all three lists from their templates (once, so deleting rows later sticks).
-  if (xState.x_seeded) return false;
-  if (Object.values(xState).some(v => v && v.kind !== "meta")) { xState.x_seeded = {kind:"meta", order:0}; return true; }
-  for (const B of X_BLOCKS) for (const f of B.starter) xNew(B.kind, {...f});
-  xState.x_seeded = {kind:"meta", order:0};
-  return true;
+  // Fill each list from its template once (deleting rows later sticks). Older visits only had the first three lists.
+  let changed = false;
+  if (!xState.x_ceremony){ xState.x_ceremony = {kind:"meta", order:0, time:"14:00"}; changed = true; }
+  for (const B of X_BLOCKS){
+    const flag = "x_seeded_" + B.kind;
+    if (xState[flag]) continue;
+    if (xState.x_seeded && ["program", "music", "turnover"].includes(B.kind)){ xState[flag] = {kind:"meta", order:0}; changed = true; continue; }
+    if (!xRows(B.kind).length){ for (const f of B.starter) xNew(B.kind, {...f}); if (B.kind === "schedule") xRetime(); }
+    xState[flag] = {kind:"meta", order:0}; changed = true;
+  }
+  return changed;
 }
 function renderDayOf(force){
   if (seedDayOf()) xSave();
   const box = $("x-blocks");
-  if (!force && box.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
+  if (!force && box.contains(document.activeElement) && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA")) return;
   box.replaceChildren();
   for (const B of X_BLOCKS){
     const rows = xRows(B.kind);
@@ -3874,6 +3907,13 @@ function renderDayOf(force){
     head.append(h3, n);
     const help = document.createElement("p"); help.className = "x-help"; help.textContent = B.help;
     sec.append(head, help);
+    if (B.ceremony){
+      const cr = document.createElement("label"); cr.className = "x-cer";
+      const span = document.createElement("span"); span.textContent = "Ceremony starts at";
+      const ti = document.createElement("input"); ti.type = "time"; ti.value = xCeremony(); ti.setAttribute("aria-label", "Ceremony start time");
+      ti.addEventListener("change", () => { if (!/^\d{2}:\d{2}$/.test(ti.value)) return; xState.x_ceremony = {kind:"meta", order:0, time:ti.value}; xRetime(); xSave(); renderDayOf(true); });
+      cr.append(span, ti); sec.append(cr);
+    }
     if (rows.length){
       const lab = document.createElement("div"); lab.className = "x-row x-labels"; lab.style.setProperty("--cols", cols);
       if (B.done) lab.append(document.createElement("span"));
@@ -3888,8 +3928,8 @@ function renderDayOf(force){
         r.append(cb);
       }
       for (const c of B.cols){
-        const inp = document.createElement("input"); inp.type = "text"; inp.maxLength = 200; inp.value = v[c[0]] || ""; inp.placeholder = c[2] || c[1]; inp.setAttribute("aria-label", c[1]);
-        inp.addEventListener("input", () => { v[c[0]] = inp.value; xSave(); });
+        const inp = document.createElement("input"); inp.type = "text"; inp.maxLength = c[0] === "link" ? 500 : 200; inp.value = v[c[0]] == null ? "" : v[c[0]]; inp.placeholder = c[2] || c[1]; inp.setAttribute("aria-label", c[1]);
+        inp.addEventListener("input", () => { v[c[0]] = inp.value; if (B.ceremony && c[0] === "time") delete v.off; xSave(); });
         r.append(inp);
       }
       const del = document.createElement("button"); del.type = "button"; del.className = "x-del"; del.textContent = "×"; del.setAttribute("aria-label", "Remove this row");
@@ -3902,7 +3942,7 @@ function renderDayOf(force){
     acts.append(add);
     if (!rows.length){
       const st = document.createElement("button"); st.type = "button"; st.className = "btn"; st.textContent = "Start from a template";
-      st.addEventListener("click", () => { for (const f of B.starter) xNew(B.kind, {...f}); xSave(); renderDayOf(true); });
+      st.addEventListener("click", () => { for (const f of B.starter) xNew(B.kind, {...f}); if (B.ceremony) xRetime(); xSave(); renderDayOf(true); });
       acts.append(st);
     }
     sec.append(acts); box.append(sec);
