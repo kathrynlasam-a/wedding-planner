@@ -195,7 +195,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .fp-table .fp-l{font-weight:600}.fp-table .fp-s{opacity:.7;font-size:10px}
 .fp-mark{padding:6px 10px;border-radius:8px;background:var(--surface,#fff);border:1px solid var(--line);white-space:nowrap}
 .fp-x{position:absolute;top:-8px;right:-8px;width:18px;height:18px;border-radius:50%;border:1px solid var(--line);background:var(--surface,#fff);color:inherit;font-size:12px;line-height:1;padding:0;cursor:pointer}
-.fp-empty{position:absolute;inset:0;display:grid;place-items:center;margin:0;opacity:.7;font-size:14px}
+.fp-empty{position:absolute;inset:0;display:grid;place-items:center;margin:0;opacity:.7;font-size:14px;pointer-events:none}
 .x-cer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px;font-size:14px;color:var(--ink-2)}
 .x-cer input{border:1px solid var(--line);background:var(--surface-2);border-radius:8px;padding:6px 9px;font:inherit;color:inherit}
 .x-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
@@ -588,7 +588,7 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
       <button type="button" data-v="cat" aria-pressed="false">Categories</button>
       <button type="button" data-v="roles" aria-pressed="false">Roles</button>
       <button type="button" data-v="guests" aria-pressed="false">Guests</button>
-      <button type="button" data-v="seating" aria-pressed="false">Seat plan</button>
+      <button type="button" data-v="seating" aria-pressed="false">Floor plan</button>
       <button type="button" data-v="suppliers" aria-pressed="false">Suppliers</button>
       <button type="button" data-v="dayof" aria-pressed="false">Wedding day</button>
       <button type="button" data-v="budget" aria-pressed="false">Budget</button>
@@ -650,7 +650,7 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
       </section>
       <section class="roles" id="seat-view" aria-labelledby="seat-title" hidden>
         <div>
-          <h2 class="gh-title" id="seat-title">Seat plan</h2>
+          <h2 class="gh-title" id="seat-title">Floor plan</h2>
           <p class="gh-meta" id="t-meta"></p>
         </div>
         <div class="g-stats" id="t-stats"></div>
@@ -3969,8 +3969,8 @@ function renderSeating(){
     const meta = t.guests.length ? t.guests.filter(g => g.rsvp !== "no").map(g => g.name).join(", ") || "Only declined guests" : "Empty";
     out.push(tSection(tLabel(t.name), meta, t.used + " of " + m.seats + " seats", cls, rows, m, t));
   }
-  if (!out.length){ const p = el("p", "empty", q ? "Nothing matches your search." : "Add guests in the Guests tab first, then seat them here."); out.push(p); }
-  if (!q && m.list.length) out.unshift(fpSection());
+  if (!out.length || (!q && !m.list.length && !un.length)){ const p = el("p", "empty", q ? "Nothing matches your search." : "Add guests in the Guests tab, then add tables above to seat them."); out.push(p); }
+  if (!q) out.unshift(fpSection());
   $("t-list").replaceChildren(...out);
 }
 $("t-add").addEventListener("submit", e => {
@@ -4072,7 +4072,7 @@ function fpSection(){
   const head = document.createElement("div"); head.className = "x-head";
   const h3 = document.createElement("h3"); h3.textContent = "Room layout"; head.append(h3); sec.append(head);
   const help = document.createElement("p"); help.className = "x-help";
-  help.textContent = "Drag the tables and markers to match your venue. The number inside each table shows how many seats are taken. Share a screenshot with your venue and stylist.";
+  help.textContent = "Drag the tables and spots like the stage and entrance to match your venue. Add more spots below. The number inside each table shows how many seats are taken. Share a screenshot with your venue and stylist.";
   sec.append(help);
   const m = seatModel(), n = m.list.length;
   const cv = document.createElement("div"); cv.className = "fp"; cv.setAttribute("role", "group"); cv.setAttribute("aria-label", "Floor plan canvas");
@@ -4106,8 +4106,15 @@ function fpSection(){
     const c = i % cols, r = Math.floor(i / cols), rows = Math.ceil(n / cols);
     place("fp_t_" + t.key, tLabel(t.name), t.used + "/" + m.seats, "fp-table" + (t.used > m.seats ? " over" : ""), 12 + (c + 0.5) * (76 / cols), 22 + (r + 0.5) * (66 / rows), false);
   });
+  // start a new floor plan with the usual spots, once
+  if (!xState.fp_seed){
+    xState.fp_seed = {kind:"floor", order:0, x:0, y:0};
+    if (!Object.keys(xState).some(k => k.startsWith("fp_m_")))
+      [["Stage", 50, 8], ["Dance floor", 50, 30], ["Entrance", 50, 94], ["Buffet", 8, 55], ["Cake table", 92, 30]].forEach(([label, x, y], i) => { xState["fp_m_seed" + i] = {kind:"floor", order:0, label, x, y}; });
+    xSave();
+  }
   for (const [id, v] of Object.entries(xState)) if (v && v.kind === "floor" && id.startsWith("fp_m_")) place(id, v.label || "Marker", "", "fp-mark", v.x, v.y, true);
-  if (!n){ const e = document.createElement("p"); e.className = "fp-empty"; e.textContent = "Add a table and it appears here."; cv.append(e); }
+  if (!n){ const e = document.createElement("p"); e.className = "fp-empty"; e.textContent = "Tables you add above appear here."; cv.append(e); }
   sec.append(cv);
   const acts = document.createElement("div"); acts.className = "x-actions";
   const sel = document.createElement("select"); sel.setAttribute("aria-label", "Marker to add");
