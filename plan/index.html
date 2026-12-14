@@ -3814,6 +3814,17 @@ const SYNC_KEY = "cwp-sync-v1";
 const sync = {url:"", token:"", rev:null, busy:false, dirty:false};
 let applying = false, pushT = 0, syncBtn = null;
 try { const r = JSON.parse(localStorage.getItem(SYNC_KEY) || "null"); if (r && r.url) Object.assign(sync, {url:r.url, token:r.token || "", rev:r.rev || null}); } catch (e) {}
+(function readConnectLink(){
+  try {
+    const m = /^#connect=([A-Za-z0-9_-]+)$/.exec(location.hash || ""); if (!m) return;
+    const b = m[1].replace(/-/g, "+").replace(/_/g, "/"), c = JSON.parse(decodeURIComponent(escape(atob(b + "===".slice((b.length + 3) % 4)))));
+    if (c && typeof c.u === "string" && /^https:\/\/script\.google\.com\//.test(c.u) && typeof c.t === "string" && c.t){
+      sync.url = c.u; sync.token = c.t; sync.rev = null;
+      try { localStorage.setItem(SYNC_KEY, JSON.stringify({url:sync.url, token:sync.token, rev:null})); } catch (e) {}
+    }
+    history.replaceState(null, "", location.pathname + location.search);
+  } catch (e) {}
+})();
 function saveSyncCfg(){ try { localStorage.setItem(SYNC_KEY, JSON.stringify({url:sync.url, token:sync.token, rev:sync.rev})); } catch (e) {} }
 function syncLabel(t){ if (syncBtn) syncBtn.textContent = t; }
 async function syncCall(action, data){
@@ -3867,8 +3878,14 @@ function setupSyncButton(){
       const token = prompt("Paste the secret token from your script:"); if (!token) return;
       sync.url = url.trim(); sync.token = token.trim(); sync.rev = null; saveSyncCfg(); syncPull();
     } else {
-      const a = (prompt("Type: sync (sync now), push (overwrite the Sheet with this device), or off (disconnect)", "sync") || "").trim().toLowerCase();
+      const a = (prompt("Type: sync (sync now), link (get a private setup link for your other devices), push (overwrite the Sheet with this device), or off (disconnect)", "sync") || "").trim().toLowerCase();
       if (a === "off") { sync.url = ""; sync.token = ""; sync.rev = null; saveSyncCfg(); syncLabel("Connect Google Sheet"); }
+      else if (a === "link") {
+        const j = JSON.stringify({u:sync.url, t:sync.token});
+        const link = location.origin + location.pathname + "#connect=" + btoa(unescape(encodeURIComponent(j))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        try { navigator.clipboard.writeText(link).catch(() => {}); } catch (e) {}
+        prompt("Private setup link (copied if your browser allows). Open it once on each device. Anyone with it can edit your planner data, so keep it private.", link);
+      }
       else if (a === "push") { schedulePush(); }
       else if (a === "sync") { syncPull(); }
     }
