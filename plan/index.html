@@ -195,7 +195,26 @@ button,input,select,textarea{font:inherit;color:inherit}
 .fp-table .fp-l{font-weight:600}.fp-table .fp-s{opacity:.7;font-size:10px}
 .fp-mark{padding:6px 10px;border-radius:8px;background:var(--surface,#fff);border:1px solid var(--line);white-space:nowrap}
 .fp-x{position:absolute;top:-8px;right:-8px;width:18px;height:18px;border-radius:50%;border:1px solid var(--line);background:var(--surface,#fff);color:inherit;font-size:12px;line-height:1;padding:0;cursor:pointer}
-@media (max-width:560px){.fp{aspect-ratio:3/4}.fp-table{width:42px;height:42px}.fp-table .fp-l{font-size:8.5px}.fp-table .fp-s{font-size:8.5px}.fp-mark{padding:4px 7px;font-size:10px}}
+.fp-wrap{overflow-x:auto;border-radius:12px}
+.fp{touch-action:pan-x pan-y;min-width:640px}
+.fp-table{z-index:1}
+.fp-chair{position:absolute;width:9px;height:9px;border-radius:50%;background:var(--surface,#fff);border:1.5px solid var(--line);pointer-events:none}
+.fp-chair.on{background:var(--accent,#8FA98C);border-color:var(--accent,#8FA98C)}
+.fp-shape{transform:translate(-50%,-50%);padding:2px 4px;border-radius:6px;font-size:10.5px;font-weight:600;overflow:visible}
+.fp-shape .fp-l{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.fp-shape.tall .fp-l{writing-mode:vertical-rl;max-height:100%;max-width:none}
+.fp-shape.round{border-radius:50%}
+.fp-k-st{background:color-mix(in srgb,var(--accent,#8FA98C) 22%,var(--surface,#fff));border:2px solid var(--accent,#8FA98C)}
+.fp-k-ct{background:var(--surface,#fff);border:2px solid #B8954F;box-shadow:0 0 0 3px color-mix(in srgb,#C29D57 25%,transparent)}
+.fp-k-ca{background:color-mix(in srgb,#C29D57 22%,var(--surface,#fff));border:1.5px solid #B8954F}
+.fp-k-bo{background:var(--surface,#fff);border:1.5px solid var(--line);border-radius:10px}
+.fp-k-df{border:1.5px solid var(--line);background-color:var(--surface,#fff);background-image:linear-gradient(45deg,var(--line) 25%,transparent 25%,transparent 75%,var(--line) 75%),linear-gradient(45deg,var(--line) 25%,transparent 25%,transparent 75%,var(--line) 75%);background-size:18px 18px;background-position:0 0,9px 9px;color:var(--ink)}
+.fp-k-df .fp-l{background:var(--surface,#fff);padding:1px 6px;border-radius:4px}
+.fp-k-en{border:2px dashed var(--muted);background:transparent}
+.fp-k-ai{background:color-mix(in srgb,#751B2B 12%,var(--surface,#fff));border:1px solid color-mix(in srgb,#751B2B 35%,transparent)}
+.fp-r{position:absolute;top:-8px;left:-8px;width:18px;height:18px;border-radius:50%;border:1px solid var(--line);background:var(--surface,#fff);color:inherit;font-size:11px;line-height:1;padding:0;cursor:pointer}
+.fp-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;font-size:12px;color:var(--muted)}
+.fp-legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px}
 .fp-empty{position:absolute;inset:0;display:grid;place-items:center;margin:0;opacity:.7;font-size:14px;pointer-events:none}
 .x-cer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px;font-size:14px;color:var(--ink-2)}
 .x-cer input{border:1px solid var(--line);background:var(--surface-2);border-radius:8px;padding:6px 9px;font:inherit;color:inherit}
@@ -4124,15 +4143,40 @@ function seedDayOf(){
   return changed;
 }
 
-const FP_MARKS = ["Stage","Entrance","Buffet","Cake table","Dance floor","Photo booth","Guest book","Sound system"];
+// floor plan pieces: size as % of the room's width (w) and height (h); k sets the look
+const FP_ITEMS = {
+  "Stage":{w:30, h:8, k:"st"}, "Altar":{w:14, h:6, k:"st"}, "Aisle":{w:6, h:30, k:"ai"}, "Dance floor":{w:24, h:17, k:"df"}, "Entrance":{w:14, h:3, k:"en"},
+  "Couple's table":{w:22, h:5, k:"ct"}, "Buffet":{w:24, h:5, k:"ca"}, "Lechon station":{w:10, h:5, k:"ca"}, "Dessert table":{w:13, h:5, k:"ca"},
+  "Cake table":{w:6, h:8, k:"ca", round:true}, "Drinks bar":{w:13, h:5, k:"ca"}, "Coffee station":{w:10, h:5, k:"ca"},
+  "Photo booth":{w:10, h:10, k:"bo"}, "Registration":{w:12, h:4, k:"bo"}, "Guest book":{w:9, h:4, k:"bo"}, "Gift table":{w:10, h:4, k:"bo"},
+  "Sound and lights":{w:11, h:6, k:"bo"}, "Kids' corner":{w:12, h:11, k:"bo"}, "Coordinator":{w:8, h:4, k:"bo"}, "Restrooms":{w:9, h:8, k:"bo"},
+};
+const FP_ALIAS = {"Sound system":"Sound and lights"};
+const FP_MARKS = Object.keys(FP_ITEMS);
+// a full sample room: [piece, x, y, turned sideways]
+const FP_SAMPLE = [["Stage",50,7],["Sound and lights",86,7],["Couple's table",50,17],["Cake table",70,17],["Dance floor",50,32],
+  ["Buffet",4,46,1],["Lechon station",4,72,1],["Drinks bar",96,44,1],["Dessert table",96,63,1],["Coffee station",96,80,1],
+  ["Photo booth",11,91],["Registration",31,95],["Entrance",50,97],["Gift table",69,95],["Guest book",87,95]];
 function fpRedraw(){ tSig = ""; renderSeating(); }
+// replace the pieces with the sample room (tables go back to their starting spots)
+function fpSample(){
+  for (const k of Object.keys(xState)) if (k.startsWith("fp_m_") || k.startsWith("fp_t_")) delete xState[k];
+  FP_SAMPLE.forEach(([label, x, y, r], i) => { xState["fp_m_seed" + i] = {kind:"floor", order:0, label, x, y, r:r ? 1 : 0}; });
+}
 function fpSection(){
   const sec = document.createElement("section"); sec.className = "x-block"; sec.setAttribute("aria-label", "Floor plan");
   const head = document.createElement("div"); head.className = "x-head";
   const h3 = document.createElement("h3"); h3.textContent = "Room layout"; head.append(h3); sec.append(head);
   const help = document.createElement("p"); help.className = "x-help";
-  help.textContent = "Drag the tables and spots like the stage and entrance to match your venue. Add more spots below. The number inside each table shows how many seats are taken. Share a screenshot with your venue and stylist.";
+  help.textContent = "Drag everything to match your venue. Tap \u21BB to turn a long table, × to remove a piece, and add more pieces below. Filled chairs show taken seats. Share a screenshot with your venue and stylist.";
   sec.append(help);
+  if (!xState.fp_seed2){
+    const mine = Object.keys(xState).filter(k => k.startsWith("fp_m_"));
+    if (mine.every(k => k.startsWith("fp_m_seed"))){ fpSample(false); }
+    xState.fp_seed = xState.fp_seed || {kind:"floor", order:0, x:0, y:0};
+    xState.fp_seed2 = {kind:"floor", order:0, x:0, y:0};
+    xSave();
+  }
   const m = seatModel(), n = m.list.length;
   const cv = document.createElement("div"); cv.className = "fp"; cv.setAttribute("role", "group"); cv.setAttribute("aria-label", "Floor plan canvas");
   const place = (id, label, sub, cls, x, y, removable) => {
@@ -4159,33 +4203,48 @@ function fpSection(){
       e.preventDefault(); v.x = clamp(v.x + d[0]); v.y = clamp(v.y + d[1]); it.style.left = v.x + "%"; it.style.top = v.y + "%"; xSave();
     });
     cv.append(it);
+    return it;
   };
   const cols = Math.max(2, Math.ceil(Math.sqrt(n * 1.3)));
   // up to 16 tables start in two blocks either side of an aisle to the entrance, below the dance floor
-  const SLOTS = [[14,46],[30,46],[70,46],[86,46],[14,62],[30,62],[70,62],[86,62],[30,78],[70,78],[14,78],[86,78],[14,30],[86,30],[30,30],[70,30]];
+  const SLOTS = [[22,49],[37,49],[63,49],[78,49],[22,64],[37,64],[63,64],[78,64],[37,79],[63,79],[22,79],[78,79],[22,34],[78,34],[37,93],[63,93]];
   m.list.forEach((t, i) => {
     const c = i % cols, r = Math.floor(i / cols), rows = Math.ceil(n / cols);
     const [x, y] = n <= SLOTS.length ? SLOTS[i] : [12 + (c + 0.5) * (76 / cols), 22 + (r + 0.5) * (66 / rows)];
-    place("fp_t_" + t.key, tLabel(t.name), t.used + "/" + m.seats, "fp-table" + (t.used > m.seats ? " over" : ""), x, y, false);
+    const it = place("fp_t_" + t.key, tLabel(t.name), t.used + "/" + m.seats, "fp-table" + (t.used > m.seats ? " over" : ""), x, y, false);
+    const k = Math.min(m.seats, 16);
+    for (let c2 = 0; c2 < k; c2++){ const a = c2 / k * Math.PI * 2 - Math.PI / 2, ch = document.createElement("span"); ch.className = "fp-chair" + (c2 < t.used ? " on" : "");
+      ch.style.left = "calc(50% + " + (Math.cos(a) * 36).toFixed(1) + "px - 5.5px)"; ch.style.top = "calc(50% + " + (Math.sin(a) * 36).toFixed(1) + "px - 5.5px)"; it.append(ch); }
   });
   // start a new floor plan with the usual spots, once
-  if (!xState.fp_seed){
-    xState.fp_seed = {kind:"floor", order:0, x:0, y:0};
-    if (!Object.keys(xState).some(k => k.startsWith("fp_m_")))
-      [["Stage", 50, 8], ["Dance floor", 50, 28], ["Entrance", 50, 94], ["Buffet", 50, 60], ["Cake table", 66, 14]].forEach(([label, x, y], i) => { xState["fp_m_seed" + i] = {kind:"floor", order:0, label, x, y}; });
-    xSave();
+  for (const [id, v] of Object.entries(xState)) if (v && v.kind === "floor" && id.startsWith("fp_m_")){
+    const spec = FP_ITEMS[FP_ALIAS[v.label] || v.label];
+    if (!spec){ place(id, v.label || "Marker", "", "fp-mark", v.x, v.y, true); continue; }
+    const turned = !!v.r, w = turned ? spec.h * .75 : spec.w, h = turned ? spec.w * 4 / 3 : spec.h;
+    const it = place(id, FP_ALIAS[v.label] || v.label, "", "fp-shape fp-k-" + spec.k + (spec.round ? " round" : "") + (turned && h > w * 1.6 ? " tall" : ""), v.x, v.y, true);
+    it.style.width = w + "%"; it.style.height = h + "%";
+    if (!spec.round && spec.w !== spec.h){
+      const r = document.createElement("button"); r.type = "button"; r.className = "fp-r"; r.textContent = "\u21BB"; r.setAttribute("aria-label", "Turn " + v.label);
+      r.addEventListener("pointerdown", e => e.stopPropagation());
+      r.addEventListener("click", () => { v.r = v.r ? 0 : 1; xSave(); fpRedraw(); }); it.append(r);
+    }
   }
-  for (const [id, v] of Object.entries(xState)) if (v && v.kind === "floor" && id.startsWith("fp_m_")) place(id, v.label || "Marker", "", "fp-mark", v.x, v.y, true);
   if (!n){ const e = document.createElement("p"); e.className = "fp-empty"; e.textContent = "Tables you add above appear here."; cv.append(e); }
-  sec.append(cv);
+  const wrap = document.createElement("div"); wrap.className = "fp-wrap"; wrap.append(cv); sec.append(wrap);
+  const lg = document.createElement("p"); lg.className = "fp-legend";
+  for (const [t, c] of [["Guest tables", "var(--accent,#8FA98C)"], ["Stage and altar", "color-mix(in srgb,var(--accent,#8FA98C) 35%,#fff)"], ["Food and drinks", "color-mix(in srgb,#C29D57 40%,#fff)"], ["Booths and stations", "var(--line)"]]){
+    const sp = document.createElement("span"), i = document.createElement("i"); i.style.background = c; sp.append(i, t); lg.append(sp); }
+  sec.append(lg);
   const acts = document.createElement("div"); acts.className = "x-actions";
-  const sel = document.createElement("select"); sel.setAttribute("aria-label", "Marker to add");
+  const sel = document.createElement("select"); sel.setAttribute("aria-label", "Piece to add");
   for (const k of FP_MARKS){ const o = document.createElement("option"); o.textContent = k; sel.append(o); }
-  const add = document.createElement("button"); add.type = "button"; add.className = "btn btn-primary"; add.textContent = "Add marker";
-  add.addEventListener("click", () => { const id = "fp_m_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); xState[id] = {kind:"floor", order:0, label:sel.value, x:50, y:10}; xSave(); fpRedraw(); });
+  const add = document.createElement("button"); add.type = "button"; add.className = "btn btn-primary"; add.textContent = "Add to room";
+  add.addEventListener("click", () => { const id = "fp_m_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); xState[id] = {kind:"floor", order:0, label:sel.value, x:50, y:58, r:0}; xSave(); fpRedraw(); });
   const rs = document.createElement("button"); rs.type = "button"; rs.className = "btn"; rs.textContent = "Reset layout";
   rs.addEventListener("click", () => { for (const k of Object.keys(xState)) if (k.startsWith("fp_t_")) delete xState[k]; xSave(); fpRedraw(); });
-  acts.append(sel, add, rs); sec.append(acts);
+  const sm = document.createElement("button"); sm.type = "button"; sm.className = "btn"; sm.textContent = "Use the sample room";
+  sm.addEventListener("click", () => { fpSample(true); xSave(); fpRedraw(); toast("Sample room set up. Drag things to match your venue."); });
+  acts.append(sel, add, rs, sm); sec.append(acts);
   return sec;
 }
 function renderDayOf(force){
