@@ -563,7 +563,7 @@ footer .names{font-size:44px;color:var(--ink)}
     // names are only asked for when more than one seat is used
     const whoL = document.querySelector('label[for="r-who"]');
     showWho();
-    whoL.textContent = "Who’s coming? (optional)";
+    whoL.textContent = "Who’s coming?";
     $("r-who").placeholder = "One name per line, so we can prepare your seats";
     $("find").hidden = true; $("rsvp").hidden = false; $("done").hidden = true;
   }
@@ -590,6 +590,7 @@ footer .names{font-size:44px;color:var(--ink)}
     const err = $("r-err"), btn = $("r-btn"); err.textContent = "";
     if (!guest){ $("rsvp").hidden = true; $("find").hidden = false; return; }
     if (!att()){ err.textContent = "Please choose whether you can come."; return; }
+    if (att() === "yes" && count() > 1 && !$("r-who").value.trim()){ err.textContent = "Please write the names of everyone coming."; $("r-who").focus(); return; }
     btn.disabled = true; btn.textContent = "Sending…";
     try {
       const j = await call({action:"rsvp", passphrase:pass, rsvp:{
