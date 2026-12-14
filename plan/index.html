@@ -4063,8 +4063,12 @@ let persistT = 0;
 function persistLocal(){
   clearTimeout(persistT);
   persistT = setTimeout(() => { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(snapshot())); } catch (e) {} }, 300);
-  if (!applying) schedulePush();
+  // only push when something really changed, so merely opening the page never overwrites newer Sheet data
+  let cur = ""; try { cur = JSON.stringify(snapshot()); } catch (e) {}
+  if (applying || lastSnap === null) { lastSnap = cur; return; }
+  if (cur !== lastSnap){ lastSnap = cur; schedulePush(); }
 }
+let lastSnap = null;
 function snapshot(){ return {settings, items:state, suppliers:sState, roles:rState, guests:gState, extras:xState}; }
 
 /* ---------- Google Sheet sync (optional, set up from the Sheet button) ---------- */
@@ -4126,7 +4130,7 @@ async function syncPull(){
     const j = await syncCall("pull");
     if (j.rev === "0") { sync.busy = false; await syncPush(); return; }
     if (j.rev !== sync.rev && !sync.dirty) {
-      applying = true; applyData(j.data); sync.rev = j.rev; saveSyncCfg(); renderAll();
+      applying = true; applyData(j.data); sync.rev = j.rev; saveSyncCfg(); lastSnap = null; renderAll();
       setTimeout(() => { applying = false; }, 600);
     }
     syncLabel("Sheet: synced");
