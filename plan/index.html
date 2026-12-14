@@ -178,6 +178,16 @@ button,input,select,textarea{font:inherit;color:inherit}
 .x-row.is-done input[type=text]{color:var(--muted);text-decoration:line-through}
 .x-del{border:0;background:transparent;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;border-radius:6px;padding:4px 8px}
 .x-del:hover{color:var(--warn)}
+.fp{position:relative;width:100%;aspect-ratio:4/3;background:var(--surface-2);border:1px dashed var(--line);border-radius:12px;overflow:hidden;touch-action:none}
+.fp-it{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:grab;user-select:none;touch-action:none;font-size:11px;line-height:1.15;color:var(--ink)}
+.fp-it.drag{cursor:grabbing;z-index:3;opacity:.9}
+.fp-it:focus-visible{outline:2px solid var(--accent,#8FA98C);outline-offset:2px}
+.fp-table{width:54px;height:54px;border-radius:50%;background:var(--surface,#fff);border:2px solid var(--accent,#8FA98C)}
+.fp-table.over{border-color:#c0392b}
+.fp-table .fp-l{font-weight:600}.fp-table .fp-s{opacity:.7;font-size:10px}
+.fp-mark{padding:6px 10px;border-radius:8px;background:var(--surface,#fff);border:1px solid var(--line);white-space:nowrap}
+.fp-x{position:absolute;top:-8px;right:-8px;width:18px;height:18px;border-radius:50%;border:1px solid var(--line);background:var(--surface,#fff);color:inherit;font-size:12px;line-height:1;padding:0;cursor:pointer}
+.fp-empty{position:absolute;inset:0;display:grid;place-items:center;margin:0;opacity:.7;font-size:14px}
 .x-cer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px;font-size:14px;color:var(--ink-2)}
 .x-cer input{border:1px solid var(--line);background:var(--surface-2);border-radius:8px;padding:6px 9px;font:inherit;color:inherit}
 .x-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
@@ -3901,6 +3911,60 @@ function seedDayOf(){
   }
   return changed;
 }
+
+const FP_MARKS = ["Stage","Entrance","Buffet","Cake table","Dance floor","Photo booth","Guest book","Sound system"];
+function fpSection(){
+  const sec = document.createElement("section"); sec.className = "x-block"; sec.setAttribute("aria-label", "Floor plan");
+  const head = document.createElement("div"); head.className = "x-head";
+  const h3 = document.createElement("h3"); h3.textContent = "Reception floor plan"; head.append(h3); sec.append(head);
+  const help = document.createElement("p"); help.className = "x-help";
+  help.textContent = "Drag the tables and markers to match your venue. Your tables come from the Seating tab, and the number inside each shows how many seats are taken. Share a screenshot with your venue and stylist.";
+  sec.append(help);
+  const m = seatModel(), n = m.list.length;
+  const cv = document.createElement("div"); cv.className = "fp"; cv.setAttribute("role", "group"); cv.setAttribute("aria-label", "Floor plan canvas");
+  const place = (id, label, sub, cls, x, y, removable) => {
+    if (!xState[id]){ xState[id] = {kind:"floor", order:0, x, y}; xSave(); }
+    const v = xState[id];
+    const it = document.createElement("div"); it.className = "fp-it " + cls; it.tabIndex = 0; it.setAttribute("aria-label", label + (sub ? ", " + sub : "") + ". Drag, or use the arrow keys, to move.");
+    it.style.left = v.x + "%"; it.style.top = v.y + "%";
+    const l = document.createElement("span"); l.className = "fp-l"; l.textContent = label; it.append(l);
+    if (sub){ const s = document.createElement("span"); s.className = "fp-s"; s.textContent = sub; it.append(s); }
+    if (removable){ const d = document.createElement("button"); d.type = "button"; d.className = "fp-x"; d.textContent = "×"; d.setAttribute("aria-label", "Remove " + label);
+      d.addEventListener("pointerdown", e => e.stopPropagation());
+      d.addEventListener("click", () => { delete xState[id]; xSave(); renderDayOf(true); }); it.append(d); }
+    const clamp = z => Math.max(4, Math.min(96, z));
+    it.addEventListener("pointerdown", e => {
+      if (e.target.closest(".fp-x")) return;
+      e.preventDefault(); it.setPointerCapture(e.pointerId); it.classList.add("drag");
+      const r = cv.getBoundingClientRect();
+      const mv = ev => { v.x = Math.round(clamp((ev.clientX - r.left) / r.width * 100) * 10) / 10; v.y = Math.round(clamp((ev.clientY - r.top) / r.height * 100) * 10) / 10; it.style.left = v.x + "%"; it.style.top = v.y + "%"; };
+      const up = () => { it.classList.remove("drag"); it.removeEventListener("pointermove", mv); it.removeEventListener("pointerup", up); it.removeEventListener("pointercancel", up); xSave(); };
+      it.addEventListener("pointermove", mv); it.addEventListener("pointerup", up); it.addEventListener("pointercancel", up);
+    });
+    it.addEventListener("keydown", e => {
+      const d = {ArrowLeft:[-2,0], ArrowRight:[2,0], ArrowUp:[0,-2], ArrowDown:[0,2]}[e.key]; if (!d) return;
+      e.preventDefault(); v.x = clamp(v.x + d[0]); v.y = clamp(v.y + d[1]); it.style.left = v.x + "%"; it.style.top = v.y + "%"; xSave();
+    });
+    cv.append(it);
+  };
+  const cols = Math.max(2, Math.ceil(Math.sqrt(n * 1.3)));
+  m.list.forEach((t, i) => {
+    const c = i % cols, r = Math.floor(i / cols), rows = Math.ceil(n / cols);
+    place("fp_t_" + t.key, tLabel(t.name), t.used + "/" + m.seats, "fp-table" + (t.used > m.seats ? " over" : ""), 12 + (c + 0.5) * (76 / cols), 22 + (r + 0.5) * (66 / rows), false);
+  });
+  for (const [id, v] of Object.entries(xState)) if (v && v.kind === "floor" && id.startsWith("fp_m_")) place(id, v.label || "Marker", "", "fp-mark", v.x, v.y, true);
+  if (!n){ const e = document.createElement("p"); e.className = "fp-empty"; e.textContent = "Add tables in the Seating tab and they appear here."; cv.append(e); }
+  sec.append(cv);
+  const acts = document.createElement("div"); acts.className = "x-actions";
+  const sel = document.createElement("select"); sel.setAttribute("aria-label", "Marker to add");
+  for (const k of FP_MARKS){ const o = document.createElement("option"); o.textContent = k; sel.append(o); }
+  const add = document.createElement("button"); add.type = "button"; add.className = "btn btn-primary"; add.textContent = "Add marker";
+  add.addEventListener("click", () => { const id = "fp_m_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); xState[id] = {kind:"floor", order:0, label:sel.value, x:50, y:10}; xSave(); renderDayOf(true); });
+  const rs = document.createElement("button"); rs.type = "button"; rs.className = "btn"; rs.textContent = "Reset layout";
+  rs.addEventListener("click", () => { for (const k of Object.keys(xState)) if (k.startsWith("fp_t_")) delete xState[k]; xSave(); renderDayOf(true); });
+  acts.append(sel, add, rs); sec.append(acts);
+  return sec;
+}
 function renderDayOf(force){
   if (seedDayOf()) xSave();
   const box = $("x-blocks");
@@ -3957,6 +4021,7 @@ function renderDayOf(force){
     }
     sec.append(acts); box.append(sec);
   }
+  box.append(fpSection());
 }
 
 const LOCAL_KEY = "cwp-local-v1";
