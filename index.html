@@ -60,7 +60,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
 .nav a:hover{color:var(--ink);background:var(--accent-soft)}
 .hero{text-align:center;padding:48px 16px 40px;max-width:720px;margin:0 auto}
 .hero .crest{width:min(240px,64%)}
-.names{margin:6px 0 0;font-family:var(--script);font-weight:400;font-size:clamp(52px,14vw,96px);line-height:1.2;padding:.06em .12em 0;color:var(--ink)}
+.names{margin:6px 0 0;font-family:var(--script);font-weight:400;font-size:clamp(36px,12vw,96px);line-height:1.25;padding:.06em .12em 0;color:var(--ink);white-space:nowrap}
 .hero .date{margin:6px 0 0;font-family:var(--display);font-size:clamp(22px,5vw,28px)}
 .hero .time{margin:2px 0 0;color:var(--ink-2)}
 .count{display:flex;justify-content:center;gap:clamp(14px,5vw,34px);margin:26px 0 0}
@@ -240,13 +240,13 @@ footer .names{font-size:44px;color:var(--ink)}
   </section>
 
   <section class="sec wide" id="photos" data-nav="Photos" hidden>
-    <h2 class="sec-h">Moments</h2>
+    <h2 class="sec-h">Photos</h2>
     <div class="orn" aria-hidden="true"><span></span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.5-9.2C1.2 8.6 3.3 5 6.8 5c2.1 0 3.6 1.2 5.2 3 1.6-1.8 3.1-3 5.2-3 3.5 0 5.6 3.6 4.3 6.8C19.5 16.4 12 21 12 21z"/></svg><span></span></div>
     <div class="gallery" id="gallery"></div>
   </section>
 
   <section class="sec" id="details" data-nav="The day" hidden>
-    <h2 class="sec-h">The wedding day</h2>
+    <h2 class="sec-h">The day</h2>
     <div class="orn" aria-hidden="true"><span></span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.5-9.2C1.2 8.6 3.3 5 6.8 5c2.1 0 3.6 1.2 5.2 3 1.6-1.8 3.1-3 5.2-3 3.5 0 5.6 3.6 4.3 6.8C19.5 16.4 12 21 12 21z"/></svg><span></span></div>
     <div class="grid" id="venues"></div>
     <h3 class="sub-h" id="sched-h" hidden>Schedule</h3>
@@ -254,7 +254,7 @@ footer .names{font-size:44px;color:var(--ink)}
   </section>
 
   <section class="sec" id="attire" data-nav="Dress code" hidden>
-    <h2 class="sec-h">What to wear</h2>
+    <h2 class="sec-h">Dress code</h2>
     <div class="orn" aria-hidden="true"><span></span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.5-9.2C1.2 8.6 3.3 5 6.8 5c2.1 0 3.6 1.2 5.2 3 1.6-1.8 3.1-3 5.2-3 3.5 0 5.6 3.6 4.3 6.8C19.5 16.4 12 21 12 21z"/></svg><span></span></div>
     <p class="dress" id="dress"></p>
     <div class="swatches" id="swatches"></div>
@@ -272,7 +272,7 @@ footer .names{font-size:44px;color:var(--ink)}
     <p class="note" id="gifts-text"></p>
   </section>
 
-  <section class="sec" id="faq" data-nav="FAQ" hidden>
+  <section class="sec" id="faq" data-nav="Questions" hidden>
     <h2 class="sec-h">Questions</h2>
     <div class="orn" aria-hidden="true"><span></span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.5-9.2C1.2 8.6 3.3 5 6.8 5c2.1 0 3.6 1.2 5.2 3 1.6-1.8 3.1-3 5.2-3 3.5 0 5.6 3.6 4.3 6.8C19.5 16.4 12 21 12 21z"/></svg><span></span></div>
     <div class="faq" id="faq-list"></div>
