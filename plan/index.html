@@ -334,6 +334,21 @@ button,input,select,textarea{font:inherit;color:inherit}
   .look-row{grid-template-columns:minmax(0,1fr)}
   .look-custom{grid-column:1}
 }
+
+/* Look controls: tidy cards, labels above choices */
+.look-controls{grid-template-columns:minmax(0,1fr) !important;gap:26px !important}
+.look-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.pcard{border:1px solid var(--line-2);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.pcard-t{margin:0;font-weight:600;font-size:14.5px;color:var(--ink)}
+.pcard .look-row,.look-group .look-row{grid-template-columns:minmax(0,1fr);gap:6px;align-items:start}
+.look-group > .look-row{grid-template-columns:minmax(0,1fr);gap:6px}
+.look-group .seg{display:flex;flex-wrap:wrap;gap:6px;background:transparent;border:0;padding:0;box-shadow:none;border-radius:0}
+.look-group .seg button{border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13.5px;background:transparent}
+.look-group .seg button:hover{border-color:var(--ink-2)}
+.look-group .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.look-group .look-row .k{font-size:11.5px}
+.look-custom{grid-column:auto}
+.look-group .look-row .seg{justify-self:stretch;justify-content:flex-start;width:100%}
 .budget{display:flex;flex-direction:column;gap:18px}
 .bud-stats{display:flex;flex-wrap:wrap;gap:12px 36px}
 .bud-stat p{margin:0}
@@ -2800,31 +2815,27 @@ function buildLookControls(){
   const custom = el("div", "look-custom"); custom.id = "look-custom";
   ["Main", "Second", "Light", "Accent"].forEach((t, i) => { const lab = el("label", "cust"); const inp = el("input"); inp.type = "color"; inp.id = "look-c" + i; inp.dataset.ci = i; lab.append(inp, document.createTextNode(" " + t)); custom.append(lab); });
   pr.append(pl, seg, custom); theme.append(pr);
-  const venues = group("Venues");
-  row(venues, "Ceremony", "venue", LOOK_OPTS.venue);
-  row(venues, "Reception", "recVenue", LOOK_OPTS.recVenue);
-  const party = group("Entourage");
-  row(party, "Groom", "groom", LOOK_OPTS.groom);
-  row(party, "Groom’s color", "groomColor", LOOK_OPTS.groomColor);
-  row(party, "Principal sponsors", "sponsor", LOOK_OPTS.sponsor);
-  row(party, "Their color", "sponsorColor", LOOK_OPTS.sponsorColor);
-  row(party, "Maid of honor", "moh", LOOK_OPTS.moh);
-  row(party, "Her color", "mohColor", LOOK_OPTS.mohColor);
-  row(party, "Best man", "bestman", LOOK_OPTS.bestman);
-  row(party, "Secondary: ladies", "maid", LOOK_OPTS.maid);
-  row(party, "Ladies' color", "maidColor", LOOK_OPTS.maidColor);
-  row(party, "Secondary: gentlemen", "gm", LOOK_OPTS.gm);
-  row(party, "Gentlemen's color", "gmColor", LOOK_OPTS.gmColor);
-  const bride = group("Bride", true);
-  row(bride, "Silhouette", "gown", LOOK_OPTS.gown);
-  row(bride, "Neckline", "neck", LOOK_OPTS.neck);
-  row(bride, "Sleeves", "sleeve", LOOK_OPTS.sleeve);
-  row(bride, "Train", "train", LOOK_OPTS.train);
-  row(bride, "Fabric", "fabric", LOOK_OPTS.fabric);
-  row(bride, "Hairstyle", "hair", LOOK_OPTS.hair);
-  row(bride, "Headpiece", "headpiece", LOOK_OPTS.headpiece);
-  const inv = group("Invitation", true);
-  row(inv, "Lettering", "letter", LOOK_OPTS.letter);
+  // cards: one box per person or topic, each field has its label above its choices
+  const cards = (title) => { const g = group(title, true); const w = el("div", "look-cards"); g.append(w); return w; };
+  const card = (w, title, fields) => {
+    const c = el("div", "pcard"); c.append(el("p", "pcard-t", title));
+    for (const [label, k] of fields) row(c, label, k, LOOK_OPTS[k]);
+    w.append(c); return c;
+  };
+  const venues = cards("Venues");
+  card(venues, "Ceremony", [["Where", "venue"]]);
+  card(venues, "Reception", [["Where", "recVenue"]]);
+  card(venues, "Invitation", [["Lettering", "letter"]]);
+  const party = cards("Entourage");
+  card(party, "Groom", [["Attire", "groom"], ["Color", "groomColor"]]);
+  card(party, "Principal sponsors", [["Attire", "sponsor"], ["Color", "sponsorColor"]]);
+  card(party, "Maid of honor", [["Dress", "moh"], ["Color", "mohColor"]]);
+  card(party, "Best man", [["Attire", "bestman"]]);
+  card(party, "Secondary sponsors, ladies", [["Dress", "maid"], ["Color", "maidColor"]]);
+  card(party, "Secondary sponsors, gentlemen", [["Attire", "gm"], ["Color", "gmColor"]]);
+  const bride = cards("Bride");
+  card(bride, "Gown", [["Silhouette", "gown"], ["Neckline", "neck"], ["Sleeves", "sleeve"], ["Train", "train"], ["Fabric", "fabric"]]);
+  card(bride, "Hair and headpiece", [["Hairstyle", "hair"], ["Headpiece", "headpiece"]]);
 }
 function setLook(patch){
   const L = cleanLook(settings.look);
