@@ -548,6 +548,8 @@ footer .names{font-size:44px;color:var(--ink)}
   const attEls = () => [...document.querySelectorAll('input[name="att"]')];
   const att = () => { const c = attEls().find(x => x.checked); return c ? c.value : ""; };
   const count = () => { const c = document.querySelector('input[name="cnt"]:checked'); return c ? +c.value : 1; };
+  function showWho(){ const one = count() < 2, l = document.querySelector('label[for="r-who"]'); $("r-who").hidden = l.hidden = one; }
+  $("r-count").addEventListener("change", showWho);
   attEls().forEach(r => r.addEventListener("change", () => { $("yes-only").hidden = att() !== "yes"; }));
   function startReply(g){
     guest = g; const n = legacy ? 10 : g.seats;
@@ -558,10 +560,9 @@ footer .names{font-size:44px;color:var(--ink)}
     for (let i = 1; i <= n; i++){ const l = el("label"), r = el("input"); r.type = "radio"; r.name = "cnt"; r.value = i; if (i === n) r.checked = true; l.append(r, document.createTextNode(String(i))); box.append(l); }
     $("r-count-l").textContent = legacy ? "How many people in your group, including you?" : "How many of your " + n + " seats will you use?";
     $("count-box").hidden = n < 2;
-    // one seat: we already know who it is, so no names to fill in
+    // names are only asked for when more than one seat is used
     const whoL = document.querySelector('label[for="r-who"]');
-    $("r-who").hidden = whoL.hidden = n < 2;
-    if (n < 2) $("r-who").value = "";
+    showWho();
     whoL.textContent = "Who’s coming? (optional)";
     $("r-who").placeholder = "One name per line, so we can prepare your seats";
     $("find").hidden = true; $("rsvp").hidden = false; $("done").hidden = true;
@@ -592,7 +593,7 @@ footer .names{font-size:44px;color:var(--ink)}
     btn.disabled = true; btn.textContent = "Sending…";
     try {
       const j = await call({action:"rsvp", passphrase:pass, rsvp:{
-        id:guest.id, name:guest.name, attending:att(), guests:att() === "yes" ? count() : 0, who:$("r-who").value, diet:$("r-diet").value, message:$("r-msg").value}});
+        id:guest.id, name:guest.name, attending:att(), guests:att() === "yes" ? count() : 0, who:count() < 2 ? ($("f-name").value.trim() || guest.name) : $("r-who").value, diet:$("r-diet").value, message:$("r-msg").value}});
       const first = guest.name.split(/\s+/)[0];
       $("done-msg").textContent = (att() === "yes" ? "We can’t wait to celebrate with you, " : "We’ll miss you, ") + first + ". " + (j.status === "updated" ? "Your reply has been updated." : "Your reply has been received.");
       $("rsvp").hidden = true; $("done").hidden = false;
