@@ -146,6 +146,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
 .seg label:has(input:checked){background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
 .seg label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 .small{font-size:13px;color:var(--muted);text-align:center;margin:4px 0 0}
+.hint{margin:6px 0 0;font-size:13px;color:var(--muted)}
 .who-box{text-align:center;padding:14px;border-radius:12px;background:var(--accent-soft)}
 .who-name{margin:2px 0 0;font-family:var(--display);font-size:22px;line-height:1.3}
 .who-seats{margin:2px 0 0;color:var(--ink-2);font-size:14px}
@@ -272,8 +273,9 @@ footer .names{font-size:44px;color:var(--ink)}
     <div class="card rsvp-card">
       <form id="find" novalidate>
         <p class="small" id="i-rsvpby"></p>
-        <label for="f-name">Your name, as it appears on your invitation</label>
-        <input id="f-name" type="text" maxlength="120" autocomplete="name" required>
+        <label for="f-name">Type your first and last name</label>
+        <input id="f-name" type="text" maxlength="120" autocomplete="name" placeholder="e.g. Maria Santos" aria-describedby="f-hint" required>
+        <p class="hint" id="f-hint">We’ll find your invitation on our guest list. If you’re invited with your partner or family, any one of your names works.</p>
         <p id="f-err" class="err" role="alert"></p>
         <button class="btn block" type="submit" id="f-btn">Find my invitation</button>
       </form>

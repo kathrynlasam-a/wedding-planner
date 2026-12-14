@@ -4154,6 +4154,11 @@ const FP_ITEMS = {
 const FP_ALIAS = {"Sound system":"Sound and lights"};
 const FP_MARKS = Object.keys(FP_ITEMS);
 // a full sample room: [piece, x, y, turned sideways]
+// every piece's home spot in the room: [x, y, turned sideways]
+const FP_HOME = {"Stage":[50,7], "Altar":[24,8], "Aisle":[50,70], "Dance floor":[50,32], "Entrance":[50,97], "Couple's table":[50,17],
+  "Buffet":[4,46,1], "Lechon station":[4,72,1], "Dessert table":[96,63,1], "Cake table":[70,17], "Drinks bar":[96,44,1], "Coffee station":[96,80,1],
+  "Photo booth":[11,91], "Registration":[31,95], "Guest book":[87,95], "Gift table":[69,95], "Sound and lights":[86,7],
+  "Kids' corner":[12,19], "Coordinator":[7,7], "Restrooms":[93,24]};
 const FP_SAMPLE = [["Stage",50,7],["Sound and lights",86,7],["Couple's table",50,17],["Cake table",70,17],["Dance floor",50,32],
   ["Buffet",4,46,1],["Lechon station",4,72,1],["Drinks bar",96,44,1],["Dessert table",96,63,1],["Coffee station",96,80,1],
   ["Photo booth",11,91],["Registration",31,95],["Entrance",50,97],["Gift table",69,95],["Guest book",87,95]];
@@ -4239,9 +4244,14 @@ function fpSection(){
   const sel = document.createElement("select"); sel.setAttribute("aria-label", "Piece to add");
   for (const k of FP_MARKS){ const o = document.createElement("option"); o.textContent = k; sel.append(o); }
   const add = document.createElement("button"); add.type = "button"; add.className = "btn btn-primary"; add.textContent = "Add to room";
-  add.addEventListener("click", () => { const id = "fp_m_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); xState[id] = {kind:"floor", order:0, label:sel.value, x:50, y:58, r:0}; xSave(); fpRedraw(); });
-  const rs = document.createElement("button"); rs.type = "button"; rs.className = "btn"; rs.textContent = "Reset layout";
-  rs.addEventListener("click", () => { for (const k of Object.keys(xState)) if (k.startsWith("fp_t_")) delete xState[k]; xSave(); fpRedraw(); });
+  add.addEventListener("click", () => { const id = "fp_m_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); const hm = FP_HOME[sel.value] || [50, 58, 0]; let x = hm[0], y = hm[1];
+    while (Object.entries(xState).some(([k, v]) => k.startsWith("fp_m_") && v && Math.abs(v.x - x) < 2 && Math.abs(v.y - y) < 2)) { x = Math.min(96, x + 4); y = Math.min(96, y + 3); }
+    xState[id] = {kind:"floor", order:0, label:sel.value, x, y, r:hm[2] ? 1 : 0}; xSave(); fpRedraw(); });
+  const rs = document.createElement("button"); rs.type = "button"; rs.className = "btn"; rs.textContent = "Default spots";
+  rs.addEventListener("click", () => {
+    for (const k of Object.keys(xState)) if (k.startsWith("fp_t_")) delete xState[k];
+    for (const [k, v] of Object.entries(xState)) if (k.startsWith("fp_m_") && v){ const hm = FP_HOME[FP_ALIAS[v.label] || v.label]; if (hm){ v.x = hm[0]; v.y = hm[1]; v.r = hm[2] ? 1 : 0; } }
+    xSave(); fpRedraw(); toast("Everything is back in its default spot."); });
   const sm = document.createElement("button"); sm.type = "button"; sm.className = "btn"; sm.textContent = "Use the sample room";
   sm.addEventListener("click", () => { fpSample(true); xSave(); fpRedraw(); toast("Sample room set up. Drag things to match your venue."); });
   acts.append(sel, add, rs, sm); sec.append(acts);
