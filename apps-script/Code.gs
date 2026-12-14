@@ -123,7 +123,7 @@ function onEdit(e) {
 const INVITE_DEFAULTS = [
   ['names', 'Mark & Kathryn'],
   ['headline', 'You are invited to our wedding'],
-  ['date', 'July 12, 2027'],
+  ['date', ''],  // leave blank: the invitation uses the wedding date from the planner
   ['time', ''],
   ['ceremonyVenue', 'To be announced'],
   ['ceremonyAddress', ''],
@@ -169,11 +169,22 @@ function inviteSheet() {
   }
   return sh;
 }
+// "2027-07-12" -> "Monday, July 12, 2027" (no time zone shifting).
+function longDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+  if (!m) return '';
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  if (d.getUTCMonth() !== +m[2] - 1) return '';
+  return Utilities.formatDate(d, 'GMT', 'EEEE, MMMM d, yyyy');
+}
 function readInvite() {
   const out = {};
   inviteSheet().getDataRange().getValues().slice(1).forEach(r => {
     if (r[0] !== '' && r[1] !== '') out[String(r[0])] = String(r[1]);
   });
+  // The wedding date always follows the planner's Settings, so the two never disagree.
+  const planned = longDate(readSettings().date);
+  if (planned) out.date = planned;
   return out;
 }
 function saveRsvp(c) {
