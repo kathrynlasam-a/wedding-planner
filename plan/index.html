@@ -3850,7 +3850,16 @@ function xNew(kind, fields){
   xState[id] = {kind, order, ...fields};
   return id;
 }
+function seedDayOf(){
+  // First visit: fill all three lists from their templates (once, so deleting rows later sticks).
+  if (xState.x_seeded) return false;
+  if (Object.values(xState).some(v => v && v.kind !== "meta")) { xState.x_seeded = {kind:"meta", order:0}; return true; }
+  for (const B of X_BLOCKS) for (const f of B.starter) xNew(B.kind, {...f});
+  xState.x_seeded = {kind:"meta", order:0};
+  return true;
+}
 function renderDayOf(force){
+  if (seedDayOf()) xSave();
   const box = $("x-blocks");
   if (!force && box.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
   box.replaceChildren();
