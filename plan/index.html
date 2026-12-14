@@ -2833,16 +2833,16 @@ function buildLookControls(){
   card(venues, "Ceremony", [["Where", "venue"]]);
   card(venues, "Reception", [["Where", "recVenue"]]);
   card(venues, "Invitation", [["Lettering", "letter"]]);
+  const couple = cards("Bride & groom");
+  card(couple, "Bride's gown", [["Silhouette", "gown"], ["Neckline", "neck"], ["Sleeves", "sleeve"], ["Train", "train"], ["Fabric", "fabric"]]);
+  card(couple, "Bride's hair and headpiece", [["Hairstyle", "hair"], ["Headpiece", "headpiece"]]);
+  card(couple, "Groom", [["Attire", "groom"], ["Color", "groomColor"]]);
   const party = cards("Entourage");
-  card(party, "Groom", [["Attire", "groom"], ["Color", "groomColor"]]);
   card(party, "Principal sponsors", [["Attire", "sponsor"], ["Color", "sponsorColor"]]);
   card(party, "Maid of honor", [["Dress", "moh"], ["Color", "mohColor"]]);
   card(party, "Best man", [["Attire", "bestman"]]);
   card(party, "Secondary sponsors, ladies", [["Dress", "maid"], ["Color", "maidColor"]]);
   card(party, "Secondary sponsors, gentlemen", [["Attire", "gm"], ["Color", "gmColor"]]);
-  const bride = cards("Bride");
-  card(bride, "Gown", [["Silhouette", "gown"], ["Neckline", "neck"], ["Sleeves", "sleeve"], ["Train", "train"], ["Fabric", "fabric"]]);
-  card(bride, "Hair and headpiece", [["Hairstyle", "hair"], ["Headpiece", "headpiece"]]);
 }
 function setLook(patch){
   const L = cleanLook(settings.look);
