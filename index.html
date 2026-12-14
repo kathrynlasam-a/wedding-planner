@@ -301,8 +301,8 @@ footer .names{font-size:44px;color:var(--ink)}
           <label for="r-diet">Dietary needs or allergies</label>
           <input id="r-diet" type="text" maxlength="300">
         </div>
-        <label for="r-msg">A message for us (optional)</label>
-        <textarea id="r-msg" maxlength="1000"></textarea>
+        <label for="r-msg">A message for us</label>
+        <textarea id="r-msg" maxlength="1000" placeholder="Your wishes, a memory, or a few words for us" required></textarea>
         <p id="r-err" class="err" role="alert"></p>
         <button class="btn block" type="submit" id="r-btn">Send RSVP</button>
       </form>
@@ -590,6 +590,7 @@ footer .names{font-size:44px;color:var(--ink)}
     const err = $("r-err"), btn = $("r-btn"); err.textContent = "";
     if (!guest){ $("rsvp").hidden = true; $("find").hidden = false; return; }
     if (!att()){ err.textContent = "Please choose whether you can come."; return; }
+    if (!$("r-msg").value.trim()){ err.textContent = "Please write us a short message."; $("r-msg").focus(); return; }
     if (att() === "yes" && count() > 1 && !$("r-who").value.trim()){ err.textContent = "Please write the names of everyone coming."; $("r-who").focus(); return; }
     btn.disabled = true; btn.textContent = "Sending…";
     try {
