@@ -756,6 +756,7 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
         </div>
         <div class="look-controls" id="look-controls"></div>
         <div class="look-grid">
+          <figure class="look-card wide"><div class="look-art" id="art-group"></div><figcaption id="cap-group"></figcaption></figure>
           <figure class="look-card wide"><div class="look-art" id="art-scene"></div><figcaption>Ceremony · <span id="cap-scene"></span></figcaption></figure>
           <figure class="look-card wide"><div class="look-art" id="art-reception"></div><figcaption>Reception · <span id="cap-rec"></span></figcaption></figure>
           <figure class="look-card people"><div class="look-art" id="art-attire"></div><figcaption id="cap-attire"></figcaption></figure>
@@ -2108,13 +2109,14 @@ const LOOK_OPTS = {
   mohColor:[["main","Theme main"],["deep1","Deep main"],["mid1","Mid main"],["soft1","Soft main"],["second","Theme second"],["deep2","Deep second"],["soft2","Soft second"],["accent","Theme accent"],["deep3","Deep accent"],["champagne","Champagne"],["light","Theme light"]],
   bestman:[["groom","Match the groom"],["barong","Barong"],["suit","Suit"]],
   bestmanPantsColor:[["groom","Same as groom"],["suit","Match the suit"],["black","Black"],["charcoal","Charcoal"],["white","White"],["tan","Tan"],["main","Theme main"],["deep1","Deep main"],["second","Theme second"],["deep2","Deep second"]],
+  guestColor:[["mixed","Mixed shades"],["main","Theme main"],["neutral","Neutrals"],["any","Any color"]],
   bestmanTie:[["neck","Necktie"],["bow","Bow tie"],["none","No tie"]],
   bestmanTieColor:[["moh","Match maid of honor"],["black","Black"],["main","Theme main"],["deep1","Deep main"],["mid1","Mid main"],["soft1","Soft main"],["second","Theme second"],["deep2","Deep second"],["soft2","Soft second"],["accent","Theme accent"],["deep3","Deep accent"],["champagne","Champagne"]],
   bestmanColor:[["groom","Same as groom"],["black","Black"],["white","White"],["charcoal","Charcoal"],["tan","Tan"],["main","Theme main"],["deep1","Deep main"],["mid1","Mid main"],["second","Theme second"],["deep2","Deep second"]],
   gmColor:[["match","Match sponsors"],["main","Theme main"],["deep1","Deep main"],["mid1","Mid main"],["soft1","Soft main"],["second","Theme second"],["deep2","Deep second"],["soft2","Soft second"],["accent","Theme accent"],["deep3","Deep accent"]],
   letter:[["classic","Classic"],["script","Script"],["modern","Modern"]],
 };
-const LOOK_DEFAULT = {style:"garden", palette:"sage", custom:["#8FA98C","#E0AFA6","#F4EFE3","#C9A66B"], venue:"garden", recVenue:"garden", gown:"aline", neck:"sweetheart", sleeve:"cap", train:"sweep", fabric:"lace", hair:"bun", headpiece:"longveil", groom:"barong", groomColor:"main", maid:"long", maidColor:"second", sponsor:"terno", sponsorColor:"main", gm:"match", gmColor:"match", moh:"match", mohColor:"main", bestman:"groom", bestmanColor:"groom", bestmanTie:"neck", bestmanTieColor:"moh", bestmanPantsColor:"groom", groomTie:"neck", groomPantsColor:"suit", groomTieColor:"main", letter:"script"};
+const LOOK_DEFAULT = {style:"garden", palette:"sage", custom:["#8FA98C","#E0AFA6","#F4EFE3","#C9A66B"], venue:"garden", recVenue:"garden", gown:"aline", neck:"sweetheart", sleeve:"cap", train:"sweep", fabric:"lace", hair:"bun", headpiece:"longveil", groom:"barong", groomColor:"main", maid:"long", maidColor:"second", sponsor:"terno", sponsorColor:"main", gm:"match", gmColor:"match", moh:"match", mohColor:"main", bestman:"groom", bestmanColor:"groom", bestmanTie:"neck", bestmanTieColor:"moh", bestmanPantsColor:"groom", groomTie:"neck", groomPantsColor:"suit", guestColor:"mixed", groomTieColor:"main", letter:"script"};
 // older saved choices, mapped to the palette-based ones
 const OLD_COLORS = {forest:"deep1", fern:"mid1", sage:"soft1", burgundy:"second", gold:"accent", greens:"mixed"};
 const CHAMPAGNE = "#E4D0AC";
@@ -2595,7 +2597,7 @@ function groomSVG(L, P, o){
     s += `<path d="M-9 -262 L-3 -228 M9 -262 L3 -228" stroke="${shade(suit, .35)}" stroke-width="1.5"/>`;
     s += `<circle cx="0" cy="-205" r="1.8" fill="${shade(suit, .4)}"/><circle cx="0" cy="-190" r="1.8" fill="${shade(suit, .4)}"/>`;
   }
-  s += flowerSVG(-14, -244, 4.5, o.flower || P.main, (FLOWERS[L.style] || ["rose"])[0]) + leafSVG(-14, -244, 4, 120, P.leaf);
+  if (o.flower !== "none") s += flowerSVG(-14, -244, 4.5, o.flower || P.main, (FLOWERS[L.style] || ["rose"])[0]) + leafSVG(-14, -244, 4, 120, P.leaf);
   s += `<circle cx="0" cy="-283" r="15" fill="${SKIN}"/><path d="M-15.5 -284 Q-15 -301 0 -301 Q15 -301 15.5 -284 Q8 -293 0 -292 Q-9 -293 -15.5 -284 Z" fill="${HAIR}"/>`;
   return s;
 }
@@ -2701,6 +2703,54 @@ function sceneSVG(L, P){
   return `<svg viewBox="0 0 640 360" role="img" aria-label="Illustration of the ceremony setup">${s}</svg>`;
 }
 
+/* everyone together: couple in front, wedding party beside them, sponsors and guests behind */
+function guestCols(L, P){
+  if (L.guestColor === "neutral") return ["#E8DCC8", "#CFC3B0", "#9A9188", "#E4D0AC", "#B9AFA2", "#D9CDBA"];
+  if (L.guestColor === "any") return ["#7E9BB8", "#C98E95", "#D9C2A0", "#8E6A84", "#6E8B5B", "#B97A5B", "#25395E"];
+  if (L.guestColor === "main") return [P.main, tint(P.main, .15), shade(P.main, .12)];
+  return [P.x.soft1 || tint(P.main, .45), P.x.mid1 || P.main, P.x.deep1 || shade(P.main, .35), P.main];
+}
+function groupSVG(L, P){
+  const W = 1200, H = 440, bg = mix(P.light, "#FFFFFF", .45);
+  let s = `<rect width="${W}" height="${H}" fill="${bg}"/>`;
+  s += clusterSVG(34, 146, 24, P, L.style, 701, 6) + clusterSVG(W - 34, 146, 24, P, L.style, 702, 6);
+  const SK = ["#D3A07D", "#C08A66", "#E2B796", "#B07A57", "#DDB08E", "#A86F4C", "#C99572", "#E8C2A0"];
+  const HR = ["#3A2A22", "#2F2622", "#4A3A30", "#1F1A17", "#5A4231", "#8F8A85"];
+  const gc = guestCols(L, P), suits = ["#3B4049", "#25395E", "#1E1F23", "#5A5F66"];
+  const kinds = L.maid === "mix" ? ["long", "halter", "offshoulder"] : [L.maid, L.maid, L.maid];
+  const one = {main:P.main, second:P.main2, light:P.light, accent:P.accent, ...P.x}[L.maidColor] || P.main;
+  const shadesOf = [tint(P.main, .38), P.main, shade(P.main, .22)];
+  const cols = L.maidColor === "mixed" ? P.mixCols : L.maidColor === "shades" ? shadesOf : L.maidColor === "both" ? [P.main, P.main2, P.main] : [one, one, one];
+  const mohCol = mohColor(L, P), mohKind = L.moh === "match" ? kinds[0] : L.moh;
+  const g = groomsmenLook(L, P), spCol = sponsorColor(L, P);
+  const bmAttire = L.bestman === "groom" ? L.groom : L.bestman;
+  const at = (x, y, k, inner) => `<g transform="translate(${x} ${y}) scale(${k})">${inner}</g>`;
+  const shadow = (x, y, rx) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="5" fill="${shade(P.light, .08)}"/>`;
+  // back row: guests on both sides, principal sponsors behind the couple
+  const B = 352, KB = .64;
+  const back = [];
+  for (let i = 0; i < 7; i++){ back.push({x:70 + i * 52, lady:i % 2 === 0}); back.push({x:W - 70 - i * 52, lady:i % 2 === 1}); }
+  let nl = 0;
+  back.forEach((q, i) => {
+    const sk = SK[i % SK.length], hr = HR[(i * 3) % HR.length];
+    if (q.lady) s += at(q.x, B, KB, ladySVG("gown", gc[nl++ % gc.length], sk, hr, ["bun", "long", "bob"][i % 3], P, L));
+    else s += at(q.x, B, KB, groomSVG(L, P, {attire:"suit", suit:suits[i % suits.length], tie:gc[(i + 1) % gc.length], tieStyle:"neck", skin:sk, hair:hr, flower:"none"}));
+  });
+  const spLady = L.sponsor === "terno" ? "terno" : "gown", spMen = L.sponsor === "suit" ? "suit" : "barong";
+  [[468, 0], [522, 1], [678, 2], [732, 3]].forEach(([x, i]) => {
+    s += i % 2 === 0 ? at(x, B, KB, ladySVG(spLady, spCol, SK[(i + 2) % 8], i < 2 ? "#8F8A85" : "#3A2A22", i < 2 ? "bun" : "bob", P, L))
+                     : at(x, B, KB, groomSVG(L, P, {attire:spMen, suit:"#3B4049", tie:spCol, skin:SK[(i + 4) % 8], hair:i < 2 ? "#9C9893" : "#2F2622"}));
+  });
+  // front row: bridesmaids, maid of honor, bride | groom, best man, groomsmen
+  const F = 428, KF = .76;
+  s += shadow(600, F - 2, 470);
+  [230, 305, 380].forEach((x, i) => { s += at(x, F, KF, maidSVG(kinds[i], cols[i], ["bun", "long", "bob"][i], SK[(i + 1) % 8], P, L, 720 + i)); });
+  s += at(455, F, KF, maidSVG(mohKind, mohCol, "long", "#C99A78", P, L, 730));
+  [820, 895, 970].forEach((x, i) => { s += at(x, F, KF, groomSVG(L, P, {attire:g.attire, suit:"#3B4049", tie:g.col, flower:g.col, skin:SK[(i + 5) % 8], hair:HR[i % 3]})); });
+  s += at(745, F, KF, groomSVG(L, P, {attire:bmAttire, suit:L.bestmanColor === "groom" ? undefined : suitColor(L.bestmanColor, P), darkPants:L.bestmanColor !== "groom" && !NEUTRAL[L.bestmanColor], tie:tieColor(L.bestmanTieColor, P, L), tieStyle:L.bestmanTie, pants:pantsColor(L.bestmanPantsColor, bmSuit(L, P), P, L), flower:mohCol, skin:"#BC8A64", hair:"#2A211D"}));
+  s += at(553, F, KF, brideSVG(L, P, true, "gp")) + at(645, F, KF, groomSVG(L, P));
+  return `<svg viewBox="0 118 ${W} ${H - 118}" role="img" aria-label="Illustration of the couple with the entourage, principal sponsors, and guests">${s}</svg>`;
+}
 function attireSVG(L, P){
   let s = `<rect width="400" height="380" fill="${mix(P.light, "#FFFFFF", .45)}"/>`;
   s += `<ellipse cx="150" cy="367" rx="72" ry="7" fill="${shade(P.light, .08)}"/><ellipse cx="262" cy="367" rx="40" ry="6" fill="${shade(P.light, .08)}"/>`;
@@ -2819,6 +2869,8 @@ function cname(L, v){
   if (v === "groom") return "Same as groom";
   if (v === "moh") return "Match maid of honor";
   if (v === "suit") return "Match the suit";
+  if (v === "neutral") return "Neutrals";
+  if (v === "any") return "Any color";
   if (NEUTRAL[v]) return NEUTRAL[v][1];
   if (v === "shades") return "Shades of " + colorName(P.main).toLowerCase();
   if (v === "both") return colorName(P.main) + " + " + colorName(P.main2).toLowerCase();
@@ -2860,7 +2912,7 @@ function renderLook(){
     b.setAttribute("aria-pressed", String(L[k] === v));
   }
   { const PP = lookColors(L), sp = {...PP.x, main:PP.main, second:PP.main2, light:PP.light, accent:PP.accent};
-    sp.match = sp[L.sponsorColor] || PP.main; for (const n in NEUTRAL) sp[n] = NEUTRAL[n][0]; sp.moh = mohColor(L, PP);
+    sp.match = sp[L.sponsorColor] || PP.main; for (const n in NEUTRAL) sp[n] = NEUTRAL[n][0]; sp.moh = mohColor(L, PP); sp.neutral = "linear-gradient(90deg,#E8DCC8,#9A9188,#3B4049)"; sp.any = "linear-gradient(90deg,#7E9BB8,#C98E95,#D9C2A0,#566B3C)";
     { const gb = $("look-controls").querySelector('button[data-k=bestmanColor][data-v=groom] i.cdot'); if (gb) gb.style.background = suitColor(L.groomColor, PP); } sp.both = "linear-gradient(90deg," + PP.main + " 50%," + PP.main2 + " 50%)";
     sp.shades = "linear-gradient(90deg," + tint(PP.main, .38) + "," + PP.main + "," + shade(PP.main, .22) + ")";
     sp.mixed = "linear-gradient(90deg," + PP.mixCols.join(",") + ")";
@@ -2892,6 +2944,8 @@ function renderLook(){
   if (key === lookKey) return;
   lookKey = key;
   const P = lookColors(L);
+  $("art-group").innerHTML = groupSVG(L, P);
+  $("art-group").style.background = mix(P.light, "#FFFFFF", .45);
   $("art-scene").innerHTML = sceneSVG(L, P);
   $("art-reception").innerHTML = receptionSVG(L, P);
   $("art-secondary").innerHTML = secondarySVG(L, P);
@@ -2913,6 +2967,7 @@ function renderLook(){
   const trainText = L.gown === "tea" || L.train === "none" ? "no train" : label("train").toLowerCase() + " train";
   $("cap-attire").textContent = `${gownText}, ${label("neck").toLowerCase()} neckline, ${label("sleeve").toLowerCase()}, ${trainText}, ${label("fabric").toLowerCase()} · ${label("hair")}${L.headpiece === "none" ? "" : " with a " + label("headpiece").toLowerCase()} · ${(t => t[0].toUpperCase() + t.slice(1))(menText(L, "groom"))}`;
   $("cap-rec").textContent = label("recVenue");
+  $("cap-group").textContent = `Everyone together · Principal sponsors in ${label("sponsorColor").toLowerCase()} · Bridesmaids in ${label("maidColor").toLowerCase()} · Groomsmen with ${label("gmColor").toLowerCase()} ties · Guests in ${label("guestColor").toLowerCase()}`;
   $("cap-sponsors").textContent = `Principal sponsors · ${label("sponsor")} in ${label("sponsorColor").toLowerCase()}`;
   const gl = groomsmenLook(L, P);
   const gmColName = L.gmColor === "match" ? label("sponsorColor").toLowerCase() : label("gmColor").toLowerCase();
@@ -2964,6 +3019,8 @@ function buildLookControls(){
   const maids = cards("Bridesmaids & groomsmen");
   card(maids, "Bridesmaids", [["Dress", "maid"], ["Color", "maidColor"]]);
   card(maids, "Groomsmen", [["Attire", "gm"], ["Color", "gmColor"]]);
+  const guests = cards("Guests");
+  card(guests, "Guests' dress code", [["Colors", "guestColor"]]);
 }
 function setLook(patch){
   const L = cleanLook(settings.look);
