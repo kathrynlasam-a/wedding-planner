@@ -5,7 +5,7 @@
 <link rel="apple-touch-icon" href="../apple-touch-icon.png?v=3">
 <meta name="theme-color" content="#2f6b4a">
 </head><body>
-<title>Christian Wedding Planner</title>
+<title>Mark &amp; Kathryn · Wedding planner</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..600;1,6..96,400..600&family=Instrument+Sans:wght@400;500;600&family=Pinyon+Script&display=swap">
@@ -1315,6 +1315,7 @@ function phaseWhen(p, wi){
 let raf = 0;
 function renderAll(){ gVer++; if (raf) return; raf = requestAnimationFrame(() => { raf = 0; doRender(); }); }
 function doRender(){
+  { const t = ((settings.names || "").trim() ? settings.names.trim() + " · " : "") + "Wedding planner"; if (document.title !== t) document.title = t; }
   if (mode === "local") persistLocal();
   if (raf){ cancelAnimationFrame(raf); raf = 0; }
   const wi = wedInfo();

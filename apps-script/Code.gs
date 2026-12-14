@@ -92,7 +92,7 @@ function readSettings() {
 function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return out({ok: false, error: 'bad request'}); }
-  if (req && (req.action === 'invite' || req.action === 'rsvp')) return guestAction(req);
+  if (req && (req.action === 'invite' || req.action === 'lookup' || req.action === 'rsvp')) return guestAction(req);
   if (!req || req.token !== TOKEN) return out({ok: false, error: 'unauthorized'});
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -148,11 +148,11 @@ function samePass(a, b) {
   return d === 0;
 }
 function clip(v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, n); }
-function cleanRsvp(r) {
+function cleanRsvp(r, seats) {
   r = r || {};
   const attending = r.attending === 'yes' ? 'Yes' : r.attending === 'no' ? 'No' : '';
   let guests = parseInt(r.guests, 10);
-  if (!(guests >= 1 && guests <= 20)) guests = 1;
+  if (!(guests >= 1 && guests <= (seats || 1))) guests = Math.min(Math.max(guests || 1, 1), seats || 1);
   if (attending !== 'Yes') guests = 0;
   return {name: clip(r.name, 120), attending: attending, guests: guests,
     who: clip(r.who, 400), diet: clip(r.diet, 300), message: clip(r.message, 1000)};
@@ -216,9 +216,57 @@ function guestAction(req) {
   lock.waitLock(20000);
   try {
     if (req.action === 'invite') return out({ok: true, invite: readInvite()});
-    const c = cleanRsvp(req.rsvp);
-    if (!c.name) return out({ok: false, error: 'Please enter your name.'});
+    if (req.action === 'lookup') {
+      const f = findGuest(req.name);
+      if (f.error) return out({ok: false, error: f.error, code: f.code});
+      return out({ok: true, guest: {id: f.id, name: f.name, seats: f.seats}});
+    }
+    // An RSVP must name an invitation from the guest list, and can't use more seats than it has.
+    const docs = readTable(TABS.guests), g = docs[String((req.rsvp || {}).id || '')];
+    if (!g || !g.name) return out({ok: false, error: 'Please find your invitation first.', code: 'lookup'});
+    const seats = guestSeats(g);
+    const c = cleanRsvp(req.rsvp, seats);
+    c.name = clip(g.name, 120);
     if (!c.attending) return out({ok: false, error: 'Please choose whether you can come.'});
-    return out({ok: true, status: saveRsvp(c)});
+    const status = saveRsvp(c);
+    markGuest(String(req.rsvp.id), c.attending === 'Yes' ? 'yes' : 'no');
+    return out({ok: true, status: status, seats: seats});
   } finally { lock.releaseLock(); }
+}
+
+// Finding a guest by name: every word they type must be in one guest-list entry.
+// Short words and titles are ignored, and at least two words are needed, so the
+// list can't be browsed one letter at a time. Only the matching entry comes back.
+const NAME_SKIP = ['and', 'mr', 'mrs', 'ms', 'miss', 'dr', 'jr', 'sr', 'the', 'family', 'fam', 'of'];
+function nameWords(s) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(w => w.length > 1 && NAME_SKIP.indexOf(w) < 0);
+}
+function guestSeats(g) { const n = parseInt(g.party, 10); return n >= 1 && n <= 20 ? n : 1; }
+function findGuest(typed) {
+  const want = nameWords(typed);
+  if (want.length < 2) return {error: 'Please type your first and last name.', code: 'short'};
+  const docs = readTable(TABS.guests), hits = [];
+  Object.keys(docs).forEach(id => {
+    const g = docs[id]; if (!g || !g.name) return;
+    const have = nameWords(g.name);
+    if (want.every(w => have.indexOf(w) >= 0)) hits.push({id: id, name: String(g.name), seats: guestSeats(g)});
+  });
+  if (hits.length === 1) return hits[0];
+  if (hits.length > 1) {
+    const exact = hits.filter(h => nameWords(h.name).join(' ') === want.join(' '));
+    if (exact.length === 1) return exact[0];
+    return {error: 'More than one invitation matches that name. Please type your full name as it appears on your invitation.', code: 'many'};
+  }
+  return {error: 'We couldn\u2019t find that name on our guest list. Please type it as it appears on your invitation, or message us.', code: 'notfound'};
+}
+// Record the reply on the guest list, so the planner shows it.
+function markGuest(id, rsvp) {
+  const sh = ss().getSheetByName(TABS.guests);
+  if (!sh || sh.getLastRow() < 2) return;
+  const v = sh.getDataRange().getValues(), col = v[0].map(String).indexOf('rsvp');
+  if (col < 0) return;
+  for (let i = 1; i < v.length; i++) {
+    if (String(v[i][0]) === id) { sh.getRange(i + 1, col + 1).setNumberFormat('@').setValue(rsvp); bump(); return; }
+  }
 }

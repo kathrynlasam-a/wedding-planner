@@ -146,6 +146,11 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
 .seg label:has(input:checked){background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
 .seg label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 .small{font-size:13px;color:var(--muted);text-align:center;margin:4px 0 0}
+.who-box{text-align:center;padding:14px;border-radius:12px;background:var(--accent-soft)}
+.who-name{margin:2px 0 0;font-family:var(--display);font-size:22px;line-height:1.3}
+.who-seats{margin:2px 0 0;color:var(--ink-2);font-size:14px}
+.linkbtn{margin-top:6px;border:0;background:none;color:var(--accent);font:inherit;font-size:13px;font-weight:600;text-decoration:underline;cursor:pointer;padding:2px}
+.seg.nums{grid-template-columns:repeat(auto-fill,minmax(56px,1fr))}
 .thanks{text-align:center}
 .thanks h3{font-family:var(--display);font-style:italic;font-weight:500;font-size:30px;margin:0 0 8px}
 footer{text-align:center;padding:56px 16px max(40px,env(safe-area-inset-bottom));color:var(--muted);font-size:14px}
@@ -265,18 +270,30 @@ footer .names{font-size:44px;color:var(--ink)}
     <h2 class="sec-h">RSVP</h2>
     <div class="orn" aria-hidden="true"><span></span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.5-9.2C1.2 8.6 3.3 5 6.8 5c2.1 0 3.6 1.2 5.2 3 1.6-1.8 3.1-3 5.2-3 3.5 0 5.6 3.6 4.3 6.8C19.5 16.4 12 21 12 21z"/></svg><span></span></div>
     <div class="card rsvp-card">
-      <form id="rsvp" novalidate>
+      <form id="find" novalidate>
         <p class="small" id="i-rsvpby"></p>
-        <label for="r-name">Your name</label>
-        <input id="r-name" type="text" maxlength="120" autocomplete="name" required>
+        <label for="f-name">Your name, as it appears on your invitation</label>
+        <input id="f-name" type="text" maxlength="120" autocomplete="name" required>
+        <p id="f-err" class="err" role="alert"></p>
+        <button class="btn block" type="submit" id="f-btn">Find my invitation</button>
+      </form>
+      <form id="rsvp" novalidate hidden>
+        <div class="who-box" id="who-box">
+          <p class="small" style="margin:0">Invitation for</p>
+          <p class="who-name" id="who-name"></p>
+          <p class="who-seats" id="who-seats"></p>
+          <button type="button" class="linkbtn" id="not-me">Not you? Search again</button>
+        </div>
         <label id="r-att-l" style="margin-bottom:8px">Can you come?</label>
         <div class="seg" role="radiogroup" aria-labelledby="r-att-l">
           <label><input type="radio" name="att" value="yes">Joyfully accept</label>
           <label><input type="radio" name="att" value="no">Regretfully decline</label>
         </div>
         <div id="yes-only" hidden>
-          <label for="r-guests">How many people in your group, including you?</label>
-          <input id="r-guests" type="number" min="1" max="20" value="1" inputmode="numeric">
+          <div id="count-box">
+            <label id="r-count-l" style="margin-bottom:8px"></label>
+            <div class="seg nums" role="radiogroup" aria-labelledby="r-count-l" id="r-count"></div>
+          </div>
           <label for="r-who">Names of everyone coming</label>
           <textarea id="r-who" maxlength="400" placeholder="One name per line"></textarea>
           <label for="r-diet">Dietary needs or allergies</label>
@@ -524,23 +541,59 @@ footer .names{font-size:44px;color:var(--ink)}
   $("gate-form").addEventListener("submit", e => { e.preventDefault(); const v = $("pass").value.trim(); if (v) open(v, true); });
   if (pass) open(pass, false);
 
+  /* ---- RSVP: find the invitation on the guest list, then reply for up to its seats ---- */
+  let guest = null, legacy = false;
   const attEls = () => [...document.querySelectorAll('input[name="att"]')];
   const att = () => { const c = attEls().find(x => x.checked); return c ? c.value : ""; };
+  const count = () => { const c = document.querySelector('input[name="cnt"]:checked'); return c ? +c.value : 1; };
   attEls().forEach(r => r.addEventListener("change", () => { $("yes-only").hidden = att() !== "yes"; }));
+  function startReply(g){
+    guest = g; const n = legacy ? 10 : g.seats;
+    $("who-name").textContent = g.name;
+    $("who-seats").textContent = legacy ? "" : n === 1 ? "We have reserved 1 seat for you." : "We have reserved " + n + " seats for you.";
+    $("who-seats").hidden = legacy;
+    const box = $("r-count"); box.replaceChildren();
+    for (let i = 1; i <= n; i++){ const l = el("label"), r = el("input"); r.type = "radio"; r.name = "cnt"; r.value = i; if (i === n) r.checked = true; l.append(r, document.createTextNode(String(i))); box.append(l); }
+    $("r-count-l").textContent = legacy ? "How many people in your group, including you?" : "How many of your " + n + " seats will you use?";
+    $("count-box").hidden = n < 2;
+    $("r-who").placeholder = n < 2 ? "" : "One name per line";
+    $("r-who").closest("#yes-only").querySelector('label[for="r-who"]').textContent = n < 2 ? "Your full name" : "Names of everyone coming";
+    $("find").hidden = true; $("rsvp").hidden = false; $("done").hidden = true;
+  }
+  $("find").addEventListener("submit", async e => {
+    e.preventDefault();
+    const err = $("f-err"), btn = $("f-btn"); err.textContent = "";
+    const name = $("f-name").value.trim();
+    if (!name){ err.textContent = "Please type your name."; $("f-name").focus(); return; }
+    btn.disabled = true; btn.textContent = "Searching…";
+    try {
+      const j = await call({action:"lookup", passphrase:pass, name});
+      legacy = false; startReply(j.guest);
+    } catch (x) {
+      // an older server without guest-list checks: reply without a seat limit
+      if (/Please enter your name/.test(x.message)){ legacy = true; startReply({id:"", name, seats:20}); }
+      else err.textContent = x.message;
+    }
+    btn.disabled = false; btn.textContent = "Find my invitation";
+  });
+  $("not-me").addEventListener("click", () => { guest = null; $("rsvp").hidden = true; $("find").hidden = false; $("f-name").focus(); });
 
   $("rsvp").addEventListener("submit", async e => {
     e.preventDefault();
     const err = $("r-err"), btn = $("r-btn"); err.textContent = "";
-    const name = $("r-name").value.trim();
-    if (!name){ err.textContent = "Please enter your name."; $("r-name").focus(); return; }
+    if (!guest){ $("rsvp").hidden = true; $("find").hidden = false; return; }
     if (!att()){ err.textContent = "Please choose whether you can come."; return; }
     btn.disabled = true; btn.textContent = "Sending…";
     try {
       const j = await call({action:"rsvp", passphrase:pass, rsvp:{
-        name, attending:att(), guests:$("r-guests").value, who:$("r-who").value, diet:$("r-diet").value, message:$("r-msg").value}});
-      $("done-msg").textContent = (att() === "yes" ? "We can’t wait to celebrate with you, " : "We’ll miss you, ") + name.split(/\s+/)[0] + ". " + (j.status === "updated" ? "Your reply has been updated." : "Your reply has been received.");
+        id:guest.id, name:guest.name, attending:att(), guests:att() === "yes" ? count() : 0, who:$("r-who").value, diet:$("r-diet").value, message:$("r-msg").value}});
+      const first = guest.name.split(/\s+/)[0];
+      $("done-msg").textContent = (att() === "yes" ? "We can’t wait to celebrate with you, " : "We’ll miss you, ") + first + ". " + (j.status === "updated" ? "Your reply has been updated." : "Your reply has been received.");
       $("rsvp").hidden = true; $("done").hidden = false;
-    } catch (x) { err.textContent = x.message; }
+    } catch (x) {
+      if (/find your invitation/i.test(x.message)){ $("rsvp").hidden = true; $("find").hidden = false; $("f-err").textContent = x.message; }
+      else err.textContent = x.message;
+    }
     btn.disabled = false; btn.textContent = "Send RSVP";
   });
   $("edit-btn").addEventListener("click", () => { $("done").hidden = true; $("rsvp").hidden = false; });
