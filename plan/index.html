@@ -1767,7 +1767,8 @@ function setStatus(){
 function setMode(m){
   mode = m;
   const b = $("banner");
-  if (m === "local"){ b.hidden = false; b.textContent = "Your changes are saved in this browser. Use Connect Google Sheet to share them across devices."; }
+  if (m === "local" && typeof sync !== "undefined" && sync.url){ b.hidden = true; }
+  else if (m === "local"){ b.hidden = false; b.textContent = "Your changes are saved in this browser. Use Connect Google Sheet to share them across devices."; }
   else if (m === "readonly"){ b.hidden = false; b.textContent = "You can view this planner, but your changes aren’t saved. Ask the owner to give you Contributor access."; }
   else b.hidden = true;
   setStatus();
@@ -4004,7 +4005,14 @@ try { const r = JSON.parse(localStorage.getItem(SYNC_KEY) || "null"); if (r && r
   } catch (e) {}
 })();
 function saveSyncCfg(){ try { localStorage.setItem(SYNC_KEY, JSON.stringify({url:sync.url, token:sync.token, rev:sync.rev})); } catch (e) {} }
-function syncLabel(t){ if (syncBtn) syncBtn.textContent = t; }
+function syncLabel(t){
+  if (syncBtn) syncBtn.textContent = t;
+  const b = $("banner");
+  if (mode === "local" && b){
+    if (sync.url){ b.hidden = true; }
+    else { b.hidden = false; b.textContent = "Your changes are saved in this browser. Use Connect Google Sheet to share them across devices."; }
+  }
+}
 async function syncCall(action, data){
   const res = await fetch(sync.url, {method:"POST", redirect:"follow", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({token:sync.token, action, data})});
   const j = await res.json();
