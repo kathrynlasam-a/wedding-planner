@@ -348,6 +348,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .look-group .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
 .look-group .look-row .k{font-size:11.5px}
 .look-custom{grid-column:auto}
+.cdot{display:inline-block;width:13px;height:13px;border-radius:50%;border:1px solid rgba(128,128,128,.55);vertical-align:-2px;margin-right:7px}
 .look-group .look-row .seg{justify-self:stretch;justify-content:flex-start;width:100%}
 .budget{display:flex;flex-direction:column;gap:18px}
 .bud-stats{display:flex;flex-wrap:wrap;gap:12px 36px}
@@ -2092,21 +2093,21 @@ const LOOK_OPTS = {
   hair:[["bun","High bun"],["low","Low chignon"],["halfup","Half-up, half-down"],["waves","Loose waves"],["braid","Braided crown"],["pony","Sleek ponytail"],["side","Side-swept curls"],["bob","Short bob"]],
   headpiece:[["longveil","Long veil"],["shortveil","Short veil"],["crown","Flower crown"],["comb","Pearl comb"],["none","None"]],
   groom:[["barong","Barong"],["suit","Suit"]],
-  groomColor:[["main","Palette main color"],["burgundy","Burgundy"],["forest","Forest green"]],
+  groomColor:[["burgundy","Burgundy"],["forest","Forest green"],["main","Theme main"]],
   maid:[["long","Long A-line"],["offshoulder","Off-shoulder"],["halter","Halter"],["short","Short"],["mix","Mix & match"]],
-  maidColor:[["main","Main color"],["second","Second color"],["both","Both main colors"],["light","Light color"],["accent","Accent color"],["shades","Shades of main"],["greens","Mixed greens (sage, fern, eucalyptus)"],["forest","Forest green"],["fern","Fern green"],["sage","Sage green"],["burgundy","Burgundy"]],
+  maidColor:[["forest","Forest green"],["fern","Fern green"],["sage","Sage green"],["burgundy","Burgundy"],["gold","Gold"],["greens","Mixed greens"],["shades","Shades of theme main"],["main","Theme main"],["second","Theme second"],["light","Theme light"],["accent","Theme accent"],["both","Theme main + second"]],
   sponsor:[["terno","Filipiniana & barong"],["gown","Gowns & barong"],["suit","Gowns & suits"]],
-  sponsorColor:[["main","Main color"],["second","Second color"],["champagne","Champagne"],["light","Light color"],["accent","Accent color"],["forest","Forest green"],["fern","Fern green"],["sage","Sage green"],["burgundy","Burgundy"]],
+  sponsorColor:[["champagne","Champagne"],["forest","Forest green"],["fern","Fern green"],["sage","Sage green"],["burgundy","Burgundy"],["gold","Gold"],["main","Theme main"],["second","Theme second"],["light","Theme light"],["accent","Theme accent"]],
   gm:[["match","Match sponsors"],["barong","Barong"],["suit","Suit"]],
   moh:[["match","Same style as ladies"],["long","Long A-line"],["offshoulder","Off-shoulder"],["halter","Halter"],["short","Short"]],
-  mohColor:[["main","Main color"],["second","Second color"],["champagne","Champagne"],["light","Light color"],["accent","Accent color"],["forest","Forest green"],["fern","Fern green"],["sage","Sage green"],["burgundy","Burgundy"]],
+  mohColor:[["champagne","Champagne"],["forest","Forest green"],["fern","Fern green"],["sage","Sage green"],["burgundy","Burgundy"],["gold","Gold"],["main","Theme main"],["second","Theme second"],["light","Theme light"],["accent","Theme accent"]],
   bestman:[["groom","Match the groom"],["barong","Barong"],["suit","Suit"]],
-  gmColor:[["match","Match sponsors"],["second","Second color"],["main","Main color"],["accent","Accent color"],["forest","Forest green"],["fern","Fern green"],["sage","Sage green"],["burgundy","Burgundy"]],
+  gmColor:[["match","Match sponsors"],["forest","Forest green"],["fern","Fern green"],["sage","Sage green"],["burgundy","Burgundy"],["gold","Gold"],["main","Theme main"],["second","Theme second"],["accent","Theme accent"]],
   letter:[["classic","Classic"],["script","Script"],["modern","Modern"]],
 };
 const LOOK_DEFAULT = {style:"garden", palette:"sage", custom:["#8FA98C","#E0AFA6","#F4EFE3","#C9A66B"], venue:"garden", recVenue:"garden", gown:"aline", neck:"sweetheart", sleeve:"cap", train:"sweep", fabric:"lace", hair:"bun", headpiece:"longveil", groom:"barong", groomColor:"main", maid:"long", maidColor:"second", sponsor:"terno", sponsorColor:"main", gm:"match", gmColor:"match", moh:"match", mohColor:"main", bestman:"groom", letter:"script"};
-const FIXED = {forest:"#2F5740", fern:"#5E8C61", sage:"#9FB496", burgundy:"#6D1F2E"};
-const FIXT = {forest:"forest green", fern:"fern green", sage:"sage green", burgundy:"burgundy"};
+const FIXED = {forest:"#2F5740", fern:"#5E8C61", sage:"#9FB496", burgundy:"#6D1F2E", gold:"#C29D57"};
+const FIXT = {forest:"forest green", fern:"fern green", sage:"sage green", burgundy:"burgundy", gold:"gold"};
 const LEAF = {garden:"#6E8B5B", rustic:"#7A8656", modern:"#5E7D69", classic:"#667C5E", beach:"#3F8A64", boho:"#8C8F68"};
 const FLOWERS = {garden:["rose","wild","round"], rustic:["wild","round"], modern:["round"], classic:["rose","round"], beach:["orchid","wild"], boho:["round","wild"]};
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -2740,13 +2741,28 @@ function groomsmenText(L){
   const colTxt = L.gmColor === "match" ? {main:"the main color", champagne:"champagne", light:"the light color", second:"the second color", accent:"the accent color", ...FIXT}[L.sponsorColor] : {second:"the second color", main:"the main color", accent:"the accent color", ...FIXT}[L.gmColor];
   return (attire === "suit" ? "charcoal suits with ties in " : "barong with boutonnieres in ") + colTxt + (L.gm === "match" && L.gmColor === "match" ? ", matching the principal sponsors" : "");
 }
+function colorName(hex){
+  const [r, g, b] = toRgb(hex).map(v => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  let h = 0;
+  if (d){ h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; }
+  if (l > .9) return "Ivory";
+  if (sat < .12) return l < .3 ? "Charcoal" : "Grey";
+  const dark = l < .32, light = l > .68;
+  if (h < 15 || h >= 340) return dark ? "Burgundy" : light ? "Blush" : "Rose red";
+  if (h < 28) return dark ? "Brown" : light ? "Peach" : "Terracotta";
+  if (h < 65) return light ? "Champagne" : dark ? "Olive brown" : "Gold";
+  if (h < 170) return dark ? "Forest green" : light ? "Sage green" : h < 110 ? "Moss green" : "Fern green";
+  if (h < 260) return dark ? "Navy" : light ? "Dusty blue" : "Blue";
+  return light ? "Lavender" : "Plum";
+}
 function renderSwatches(L, P){
   const box = $("look-swatches"); box.replaceChildren();
   const pal = L.palette === "custom" ? "Custom colors" : (PALETTES.find(p => p.id === L.palette) || PALETTES[0]).name;
   const row = el("div", "sw-row");
   for (const [label, c] of [["Main", P.main], ["Second", P.main2], ["Light", P.light], ["Accent", P.accent]]){
     const d = el("div", "sw-item"); const chipEl = el("span", "sw-chip"); chipEl.style.background = c;
-    const t = el("span", "sw-text"); t.append(el("b", null, label), el("span", null, c.toUpperCase()));
+    const t = el("span", "sw-text"); t.append(el("b", null, label), el("span", null, colorName(c)), el("span", null, c.toUpperCase()));
     d.append(chipEl, t); row.append(d);
   }
   const row2 = el("div", "sw-row");
@@ -2772,6 +2788,11 @@ function renderLook(){
     const k = b.dataset.k, v = b.dataset.v;
     b.setAttribute("aria-pressed", String(L[k] === v));
   }
+  { const PP = lookColors(L), sp = {...FIXED, champagne:"#E4D0AC", main:PP.main, second:PP.main2, light:PP.light, accent:PP.accent};
+    sp.match = sp[L.sponsorColor] || PP.main; sp.both = "linear-gradient(90deg," + PP.main + " 50%," + PP.main2 + " 50%)";
+    sp.shades = "linear-gradient(90deg," + tint(PP.main, .38) + "," + PP.main + "," + shade(PP.main, .22) + ")";
+    sp.greens = "linear-gradient(90deg," + FIXED.sage + "," + FIXED.fern + ",#7FA395)";
+    for (const d of $("look-controls").querySelectorAll("i.cdot")) d.style.background = sp[d.dataset.c] || "transparent"; }
   $("look-custom").hidden = L.palette !== "custom";
   ["c0", "c1", "c2", "c3"].forEach((id, i) => { const inp = $("look-" + id); if (document.activeElement !== inp) inp.value = L.custom[i]; });
   const key = JSON.stringify([L, settings.names, settings.date, settings.church, settings.reception, settings.tier]);
@@ -2813,7 +2834,7 @@ function buildLookControls(){
     const r = el("div", "look-row"); const id = "lk-" + k;
     const lab = el("span", "k", label); lab.id = id;
     const seg = el("div", "seg wrap"); seg.setAttribute("role", "group"); seg.setAttribute("aria-labelledby", id);
-    for (const [v, t] of opts){ const b = el("button", null, t); b.type = "button"; b.dataset.k = k; b.dataset.v = v; b.setAttribute("aria-pressed", "false"); seg.append(b); }
+    for (const [v, t] of opts){ if (/Color$/.test(k) && ["main", "second", "light", "accent", "both", "shades"].includes(v)) continue; const b = el("button", null); if (/Color$/.test(k)){ const d = el("i", "cdot"); d.dataset.c = v; b.append(d); } b.append(document.createTextNode(t)); b.type = "button"; b.dataset.k = k; b.dataset.v = v; b.setAttribute("aria-pressed", "false"); seg.append(b); }
     r.append(lab, seg); g.append(r); return r;
   };
   const theme = group("Theme", true);
