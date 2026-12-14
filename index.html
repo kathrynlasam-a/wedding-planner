@@ -558,8 +558,12 @@ footer .names{font-size:44px;color:var(--ink)}
     for (let i = 1; i <= n; i++){ const l = el("label"), r = el("input"); r.type = "radio"; r.name = "cnt"; r.value = i; if (i === n) r.checked = true; l.append(r, document.createTextNode(String(i))); box.append(l); }
     $("r-count-l").textContent = legacy ? "How many people in your group, including you?" : "How many of your " + n + " seats will you use?";
     $("count-box").hidden = n < 2;
-    $("r-who").placeholder = n < 2 ? "" : "One name per line";
-    $("r-who").closest("#yes-only").querySelector('label[for="r-who"]').textContent = n < 2 ? "Your full name" : "Names of everyone coming";
+    // one seat: we already know who it is, so no names to fill in
+    const whoL = document.querySelector('label[for="r-who"]');
+    $("r-who").hidden = whoL.hidden = n < 2;
+    if (n < 2) $("r-who").value = "";
+    whoL.textContent = "Who’s coming? (optional)";
+    $("r-who").placeholder = "One name per line, so we can prepare your seats";
     $("find").hidden = true; $("rsvp").hidden = false; $("done").hidden = true;
   }
   $("find").addEventListener("submit", async e => {
