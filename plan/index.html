@@ -2749,13 +2749,19 @@ function renderSwatches(L, P){
     const t = el("span", "sw-text"); t.append(el("b", null, label), el("span", null, c.toUpperCase()));
     d.append(chipEl, t); row.append(d);
   }
+  const row2 = el("div", "sw-row");
+  for (const [label, c] of [["Forest green", FIXED.forest], ["Fern green", FIXED.fern], ["Sage green", FIXED.sage], ["Burgundy", FIXED.burgundy], ["Champagne", "#E4D0AC"]]){
+    const d = el("div", "sw-item"); const chipEl = el("span", "sw-chip"); chipEl.style.background = c;
+    const t = el("span", "sw-text"); t.append(el("b", null, label), el("span", null, c.toUpperCase()));
+    d.append(chipEl, t); row2.append(d);
+  }
   const list = el("ul", "sw-guide");
   const maidTxt = {main:"the main color", second:"the second color", both:"both main colors, alternating", light:"the light color", accent:"the accent color", shades:"shades of the main color", greens:"different shades of green (sage, fern, eucalyptus)", ...FIXT}[L.maidColor];
   const spTxt = {main:"the main color", champagne:"champagne or gold tones", light:"the light color", second:"the second color", accent:"the accent color", ...FIXT}[L.sponsorColor];
   for (const [who, what] of [["Principal sponsors", spTxt], ["Maid of honor & best man", ({main:"the main color", second:"the second color", champagne:"champagne", light:"the light color", accent:"the accent color", ...FIXT})[L.mohColor] + " for her dress and his tie or boutonniere"], ["Secondary sponsors, ladies", "dresses in " + maidTxt], ["Secondary sponsors, gentlemen", groomsmenText(L)], ["Details", "accent color for candles, signage, and the cake topper"]]){
     const li = el("li"); li.append(el("b", null, who + ": "), document.createTextNode(what)); list.append(li);
   }
-  box.append(el("p", "sw-name", pal), row, list);
+  box.append(el("p", "sw-name", pal), row, el("p", "sw-name", "Shades you can use for the entourage"), row2, list);
 }
 
 let lookKey = "";
