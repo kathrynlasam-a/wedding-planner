@@ -8,7 +8,7 @@
 const TOKEN = 'CHANGE-ME-TO-A-LONG-RANDOM-STRING';
 // Guests type this on the invitation page. Share it only with the people you invite.
 const PASSPHRASE = 'CHANGE-ME-GUEST-PASSPHRASE';
-const TABS = {settings: 'Settings', items: 'Checklist', suppliers: 'Suppliers', roles: 'Roles', guests: 'Guests'};
+const TABS = {settings: 'Settings', items: 'Checklist', suppliers: 'Suppliers', roles: 'Roles', guests: 'Guests', extras: 'Day of'};
 
 function out(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
@@ -101,11 +101,12 @@ function doPost(e) {
     if (req.action === 'pull') {
       return out({ok: true, rev: getRev(), data: {
         settings: readSettings(), items: readTable(TABS.items), suppliers: readTable(TABS.suppliers),
-        roles: readTable(TABS.roles), guests: readTable(TABS.guests)}});
+        roles: readTable(TABS.roles), guests: readTable(TABS.guests), extras: readTable(TABS.extras)}});
     }
     if (req.action === 'push' && req.data) {
       writeSettings(req.data.settings);
       ['items', 'suppliers', 'roles', 'guests'].forEach(k => writeTable(TABS[k], req.data[k]));
+      if (req.data.extras) writeTable(TABS.extras, req.data.extras);
       return out({ok: true, rev: bump()});
     }
     return out({ok: false, error: 'unknown action'});

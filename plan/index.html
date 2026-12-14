@@ -164,6 +164,23 @@ button,input,select,textarea{font:inherit;color:inherit}
 .f textarea{resize:vertical;min-height:66px;line-height:1.45}
 .banner{background:var(--gold-soft);border:1px solid var(--line);color:var(--ink);padding:10px 14px;border-radius:10px;font-size:14px;margin-bottom:16px}
 
+/* Day of */
+.x-block{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:18px;box-shadow:var(--lift)}
+.x-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px}
+.x-head h3{margin:0;font-family:var(--font-display);font-weight:500;font-size:22px}
+.x-head .n{font-size:13px;color:var(--muted)}
+.x-help{margin:4px 0 12px;font-size:13px;color:var(--ink-2);max-width:70ch}
+.x-row{display:grid;grid-template-columns:var(--cols);gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line-2)}
+.x-row.x-labels{border-top:0;padding:0 0 2px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.x-row input[type=text]{width:100%;min-width:0;border:1px solid var(--line);background:var(--surface-2);border-radius:8px;padding:7px 9px;font-size:14px}
+.x-row input[type=text]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.x-row input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+.x-row.is-done input[type=text]{color:var(--muted);text-decoration:line-through}
+.x-del{border:0;background:transparent;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;border-radius:6px;padding:4px 8px}
+.x-del:hover{color:var(--warn)}
+.x-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+@media (max-width:760px){.x-row{grid-template-columns:1fr;padding:10px 0}.x-row.x-labels{display:none}.x-del{justify-self:end}}
+
 /* Layout */
 .layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:36px;align-items:start}
 .nav{position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px);display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -536,6 +553,7 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
       <button type="button" data-v="guests" aria-pressed="false">Guests</button>
       <button type="button" data-v="seating" aria-pressed="false">Seat plan</button>
       <button type="button" data-v="suppliers" aria-pressed="false">Suppliers</button>
+      <button type="button" data-v="dayof" aria-pressed="false">Day of</button>
       <button type="button" data-v="budget" aria-pressed="false">Budget</button>
       <button type="button" data-v="look" aria-pressed="false">Look</button>
     </div>
@@ -606,6 +624,13 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
         </form>
         <div class="r-sections" id="t-list"></div>
         <p class="help">Each invitation sits together at one table, and a family or party takes as many seats as its People number. Pick a table for each guest under Not seated yet, or tap Seat everyone left to fill tables in order by side and group, keeping each party together. Move anyone with the menu on their row. People who declined don’t take a seat. The table also shows on the guest’s row in Guests, and Export has the seat plan as a CSV.</p>
+      </section>
+      <section class="roles" id="dayof-view" aria-labelledby="dayof-title" hidden>
+        <div>
+          <h2 class="gh-title" id="dayof-title">Day of</h2>
+          <p class="gh-meta">The reception program, your music, and what to hand to your coordinator.</p>
+        </div>
+        <div id="x-blocks"></div>
       </section>
       <section class="roles" id="supp-view" aria-labelledby="supp-title" hidden>
         <div>
@@ -1145,7 +1170,7 @@ const overlay = {}, deleting = new Set(), sDirty = new Set(), pend = {}, queues 
 const ui = {view:"timeline", filter:"all", q:"", expanded:new Set(), showRemoved:false, budOpen:new Set()};
 try {
   const s = JSON.parse(localStorage.getItem("cwp-ui") || "{}");
-  if (["cat", "timeline", "budget", "look", "guests", "roles", "suppliers", "seating"].includes(s.view)) ui.view = s.view;
+  if (["cat", "timeline", "budget", "look", "guests", "roles", "suppliers", "seating", "dayof"].includes(s.view)) ui.view = s.view;
   if (["all","todo","behind","done"].includes(s.filter)) ui.filter = s.filter;
 } catch (e) {}
 function saveUi(){ try { localStorage.setItem("cwp-ui", JSON.stringify({view:ui.view, filter:ui.filter})); } catch (e) {} }
@@ -1343,7 +1368,7 @@ function renderToolbar(wi){
   segSet("filter", ui.filter);
   $("f-behind").disabled = !wi;
   $("f-behind").title = wi ? "" : "Set your wedding date first";
-  const gv = ui.view === "guests" || ui.view === "roles" || ui.view === "suppliers" || ui.view === "seating";
+  const gv = ui.view === "guests" || ui.view === "roles" || ui.view === "suppliers" || ui.view === "seating" || ui.view === "dayof";
   $("filter").hidden = gv; $("add-btn").hidden = gv;
   if (gv) closeAdd();
   $("q").placeholder = ui.view === "guests" || ui.view === "seating" ? "Search guests and tables" : ui.view === "roles" ? "Search roles and names" : ui.view === "suppliers" ? "Search suppliers" : "Search tasks and notes";
@@ -1351,7 +1376,7 @@ function renderToolbar(wi){
 
 let navView = null; const navBtns = {};
 function renderNav(items, wi){
-  const solo = ui.view === "budget" || ui.view === "look" || ui.view === "guests" || ui.view === "roles" || ui.view === "suppliers" || ui.view === "seating";
+  const solo = ui.view === "budget" || ui.view === "look" || ui.view === "guests" || ui.view === "roles" || ui.view === "suppliers" || ui.view === "seating" || ui.view === "dayof";
   $("nav").hidden = solo;
   $("layout").classList.toggle("solo", solo);
   if (solo) return;
@@ -1412,7 +1437,10 @@ function renderList(items, wi){
   $("supp-view").hidden = !isS;
   const isT = ui.view === "seating";
   $("seat-view").hidden = !isT;
-  list.hidden = isBud || isLook || isG || isR || isS || isT;
+  const isX = ui.view === "dayof";
+  $("dayof-view").hidden = !isX;
+  list.hidden = isBud || isLook || isG || isR || isS || isT || isX;
+  if (isX){ $("empty").hidden = true; $("removed").hidden = true; renderDayOf(); return; }
   if (isT){ $("empty").hidden = true; $("removed").hidden = true; renderSeating(); return; }
   if (isS){ $("empty").hidden = true; $("removed").hidden = true; renderSuppliers(); return; }
   if (isR){ $("empty").hidden = true; $("removed").hidden = true; renderRoles(); return; }
@@ -3798,6 +3826,80 @@ function exSeating(){
 }
 
 /* ---------- connect ---------- */
+/* ---------- Day of: reception program, music, turnover list ---------- */
+let xState = {};
+const X_BLOCKS = [
+  {kind:"program", title:"Reception program", add:"Add a program item",
+   help:"Plan the order of the reception with your emcee. Add times once your venue and caterer confirm the schedule.",
+   cols:[["time","Time","6:00 PM","90px"],["what","What happens","Grand entrance of the couple","1.5fr"],["who","Who leads","Emcee","1fr"],["notes","Notes","","1fr"]],
+   starter:[["","Guests arrive and settle in","Ushers",""],["","Entrance of the entourage","Emcee",""],["","Welcome and opening prayer","Pastor or a family elder",""],["","Grand entrance of the couple","Emcee",""],["","Dinner is served","Caterer","Check dietary needs"],["","Messages from parents and sponsors","Emcee",""],["","Cake cutting","Couple",""],["","First dance","Couple",""],["","Games or program highlights","Emcee",""],["","Bouquet toss","Emcee",""],["","Thank-you words and closing prayer","Couple",""]].map(r => ({time:r[0], what:r[1], who:r[2], notes:r[3]}))},
+  {kind:"music", title:"Music planner", add:"Add a song",
+   help:"Pick the music for each moment so your musicians and DJ know exactly what to play, and when.",
+   cols:[["moment","Moment","First dance","1fr"],["song","Song","","1.4fr"],["artist","Artist","","1fr"],["notes","Notes","","1fr"]],
+   starter:["Processional (entourage)","Bride’s entrance","Signing of the marriage certificate","Recessional","Reception entrance","First dance","Dance with parents","Dinner background music","Cake cutting","Last song of the night","Songs to skip"].map(m => ({moment:m, song:"", artist:"", notes:""}))},
+  {kind:"turnover", title:"Turnover list", add:"Add an item", done:true,
+   help:"Everything you hand to your coordinator before the ceremony. Tick each item once it has been handed over.",
+   cols:[["item","Item","Wedding rings","1.6fr"],["qty","Qty","1","70px"],["who","Who brings it","","1fr"]],
+   starter:["Wedding rings","Marriage license and IDs","Ceremony items you plan to use (for example veil, cord, candles, or coins)","Guest book and pen","Welcome sign and table numbers","Seating chart","Giveaways","Envelopes for supplier balances and tips","Cake topper and cake knife","Printed programs and invitation suite"].map(t => ({item:t, qty:"", who:"", done:false}))}
+];
+function xSave(){ if (typeof mode !== "undefined" && mode === "local") persistLocal(); }
+function xRows(kind){ return Object.entries(xState).filter(([, v]) => v && v.kind === kind).sort((a, b) => (a[1].order || 0) - (b[1].order || 0) || (a[0] < b[0] ? -1 : 1)); }
+function xNew(kind, fields){
+  const all = Object.values(xState).map(v => v.order || 0), order = (all.length ? Math.max(...all) : 0) + 1;
+  const id = "x" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  xState[id] = {kind, order, ...fields};
+  return id;
+}
+function renderDayOf(force){
+  const box = $("x-blocks");
+  if (!force && box.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
+  box.replaceChildren();
+  for (const B of X_BLOCKS){
+    const rows = xRows(B.kind);
+    const cols = (B.done ? "28px " : "") + B.cols.map(c => c[3]).join(" ") + " 36px";
+    const sec = document.createElement("section"); sec.className = "x-block"; sec.setAttribute("aria-label", B.title);
+    const head = document.createElement("div"); head.className = "x-head";
+    const h3 = document.createElement("h3"); h3.textContent = B.title;
+    const n = document.createElement("span"); n.className = "n";
+    n.textContent = B.done ? rows.filter(([, v]) => v.done).length + " of " + rows.length + " handed over" : rows.length + (rows.length === 1 ? " item" : " items");
+    head.append(h3, n);
+    const help = document.createElement("p"); help.className = "x-help"; help.textContent = B.help;
+    sec.append(head, help);
+    if (rows.length){
+      const lab = document.createElement("div"); lab.className = "x-row x-labels"; lab.style.setProperty("--cols", cols);
+      if (B.done) lab.append(document.createElement("span"));
+      for (const c of B.cols){ const s = document.createElement("span"); s.textContent = c[1]; lab.append(s); }
+      lab.append(document.createElement("span")); sec.append(lab);
+    }
+    for (const [id, v] of rows){
+      const r = document.createElement("div"); r.className = "x-row" + (v.done ? " is-done" : ""); r.style.setProperty("--cols", cols);
+      if (B.done){
+        const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!v.done; cb.setAttribute("aria-label", "Handed over: " + (v[B.cols[0][0]] || "item"));
+        cb.addEventListener("change", () => { v.done = cb.checked; r.classList.toggle("is-done", cb.checked); xSave(); renderDayOf(true); });
+        r.append(cb);
+      }
+      for (const c of B.cols){
+        const inp = document.createElement("input"); inp.type = "text"; inp.maxLength = 200; inp.value = v[c[0]] || ""; inp.placeholder = c[2] || c[1]; inp.setAttribute("aria-label", c[1]);
+        inp.addEventListener("input", () => { v[c[0]] = inp.value; xSave(); });
+        r.append(inp);
+      }
+      const del = document.createElement("button"); del.type = "button"; del.className = "x-del"; del.textContent = "×"; del.setAttribute("aria-label", "Remove this row");
+      del.addEventListener("click", () => { delete xState[id]; xSave(); renderDayOf(true); });
+      r.append(del); sec.append(r);
+    }
+    const acts = document.createElement("div"); acts.className = "x-actions";
+    const add = document.createElement("button"); add.type = "button"; add.className = "btn btn-primary"; add.textContent = B.add;
+    add.addEventListener("click", () => { const f = {}; for (const c of B.cols) f[c[0]] = ""; if (B.done) f.done = false; xNew(B.kind, f); xSave(); renderDayOf(true); const ins = box.querySelectorAll(".x-block")[X_BLOCKS.indexOf(B)].querySelectorAll(".x-row:not(.x-labels)"); const last = ins[ins.length - 1]; if (last) last.querySelector("input[type=text]").focus(); });
+    acts.append(add);
+    if (!rows.length){
+      const st = document.createElement("button"); st.type = "button"; st.className = "btn"; st.textContent = "Start from a template";
+      st.addEventListener("click", () => { for (const f of B.starter) xNew(B.kind, {...f}); xSave(); renderDayOf(true); });
+      acts.append(st);
+    }
+    sec.append(acts); box.append(sec);
+  }
+}
+
 const LOCAL_KEY = "cwp-local-v1";
 const SEED = {"settings":{"planStart":"2026-12-20","area":"mm","budget":200000,"church":"","date":"2027-07-12","guests":100,"look":{"bestman":"suit","custom":["#8FA98C","#E0AFA6","#F4EFE3","#C9A66B"],"fabric":"satin","gm":"suit","gmColor":"second","gown":"ball","groom":"suit","groomColor":"burgundy","hair":"waves","headpiece":"longveil","letter":"script","maid":"mix","maidColor":"second","moh":"match","mohColor":"main","neck":"sweetheart","palette":"sagefern","recVenue":"hall","sleeve":"none","sponsor":"suit","sponsorColor":"main","style":"garden","train":"sweep","venue":"garden"},"names":"Mark & Kathryn","reception":"","sameVenue":true,"seats":10,"tables":[],"tier":"lo"},"suppliers":{"smx4qabg2q8sb":{"cat":"ceremony","contact":"","created":1796131443314,"name":"Grace Hill Cafe","notes":"","quote":null,"status":"considering"},"smwui3hntxaj4":{"cat":"caterer","contact":"","created":1795513026089,"name":"Kubiertos Catering","notes":"","quote":61000,"status":"considering"},"smwuekzo6dbqg":{"cat":"ceremony","contact":"","created":1795507124118,"name":"CCF Makati","notes":"","quote":null,"status":"considering"},"smx4qaqrox5v8":{"cat":"ceremony","contact":"","created":1796131463172,"name":"Purple Avenue","notes":"","quote":null,"status":"considering"},"smwueowiavbg6":{"cat":"caterer","contact":"","created":1795507306642,"name":"Febondi Catering","notes":"","quote":61000,"status":"considering"},"smwukwp7k6nhu":{"cat":"caterer","contact":"","created":1795517748128,"name":"Catering Trio","notes":"Free venue","quote":81000,"status":"considering"},"smwueqwdrml06":{"cat":"caterer","contact":"","created":1795507399791,"name":"Manyaman Eat All You Can","notes":"","quote":54200,"status":"considering"},"smwueq2xx7204":{"cat":"caterer","contact":"","created":1795507361637,"name":"A&M Events and Catering","notes":"","quote":34900,"status":"considering"}},"items":{"ch07":{"done":true}}};
 function applyData(d){
@@ -3810,6 +3912,7 @@ function applyData(d){
     sState = d.suppliers || {}; sExists = new Set(Object.keys(sState));
     rState = d.roles || {}; rExists = new Set(Object.keys(rState));
     gState = d.guests || {}; gExists = new Set(Object.keys(gState));
+    if (d.extras !== undefined) xState = d.extras || {};
   } catch (e) {}
 }
 function loadLocalData(){
@@ -3824,7 +3927,7 @@ function persistLocal(){
   persistT = setTimeout(() => { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(snapshot())); } catch (e) {} }, 300);
   if (!applying) schedulePush();
 }
-function snapshot(){ return {settings, items:state, suppliers:sState, roles:rState, guests:gState}; }
+function snapshot(){ return {settings, items:state, suppliers:sState, roles:rState, guests:gState, extras:xState}; }
 
 /* ---------- Google Sheet sync (optional, set up from the Sheet button) ---------- */
 const SYNC_KEY = "cwp-sync-v1";
