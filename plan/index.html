@@ -2835,7 +2835,7 @@ buildLookControls();
 $("look-controls").addEventListener("click", e => {
   const b = e.target.closest("button[data-k]"); if (!b) return;
   const k = b.dataset.k, v = b.dataset.v;
-  if (k === "style"){ const st = STYLES.find(s => s.id === v); setLook({style:v, venue:st.venue, recVenue:st.recVenue, letter:st.letter, palette:st.palette}); }
+  if (k === "style") setLook({style:v});
   else if (k === "gown" && v === "terno") setLook({gown:v, sleeve:"butterfly"});
   else setLook({[k]:v});
 });
