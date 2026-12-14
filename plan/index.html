@@ -1384,6 +1384,7 @@ function renderToolbar(wi){
   const gv = ui.view === "guests" || ui.view === "roles" || ui.view === "suppliers" || ui.view === "seating" || ui.view === "dayof";
   $("filter").hidden = gv; $("add-btn").hidden = gv;
   if (gv) closeAdd();
+  { const sb = $("q").closest(".search"); if (sb) sb.style.display = ["dayof", "budget", "look"].includes(ui.view) ? "none" : ""; }
   $("q").placeholder = ui.view === "guests" || ui.view === "seating" ? "Search guests and tables" : ui.view === "roles" ? "Search roles and names" : ui.view === "suppliers" ? "Search suppliers" : "Search tasks and notes";
 }
 
@@ -4127,6 +4128,7 @@ function setupSyncButton(){
   if (syncBtn) return;
   syncBtn = document.createElement("button");
   syncBtn.type = "button"; syncBtn.className = "btn";
+  document.body.style.paddingBottom = "72px";
   syncBtn.style.cssText = "position:fixed;right:14px;bottom:14px;z-index:20;box-shadow:var(--shadow)";
   syncBtn.textContent = sync.url ? "Sheet: connecting…" : "Connect Google Sheet";
   syncBtn.addEventListener("click", () => {
