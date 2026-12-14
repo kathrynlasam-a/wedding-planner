@@ -2094,7 +2094,7 @@ const LOOK_OPTS = {
   groom:[["barong","Barong"],["suit","Suit"]],
   groomColor:[["main","Palette main color"],["burgundy","Burgundy"],["forest","Forest green"]],
   maid:[["long","Long A-line"],["offshoulder","Off-shoulder"],["halter","Halter"],["short","Short"],["mix","Mix & match"]],
-  maidColor:[["main","Main color"],["second","Second color"],["both","Both main colors"],["light","Light color"],["accent","Accent color"],["shades","Shades of main"],["forest","Forest green"],["fern","Fern green"],["sage","Sage green"],["burgundy","Burgundy"]],
+  maidColor:[["main","Main color"],["second","Second color"],["both","Both main colors"],["light","Light color"],["accent","Accent color"],["shades","Shades of main"],["greens","Mixed greens (sage, fern, eucalyptus)"],["forest","Forest green"],["fern","Fern green"],["sage","Sage green"],["burgundy","Burgundy"]],
   sponsor:[["terno","Filipiniana & barong"],["gown","Gowns & barong"],["suit","Gowns & suits"]],
   sponsorColor:[["main","Main color"],["second","Second color"],["champagne","Champagne"],["light","Light color"],["accent","Accent color"],["forest","Forest green"],["fern","Fern green"],["sage","Sage green"],["burgundy","Burgundy"]],
   gm:[["match","Match sponsors"],["barong","Barong"],["suit","Suit"]],
@@ -2315,7 +2315,7 @@ function maidSVG(kind, col, hair, skin, P, L, seed){
 function secondarySVG(L, P){
   const shadesOf = [tint(P.main, .38), P.main, shade(P.main, .22)];
   const one = {main:P.main, second:P.main2, light:P.light, accent:P.accent, ...FIXED}[L.maidColor];
-  const cols = L.maidColor === "shades" ? shadesOf : L.maidColor === "both" ? [P.main, P.main2, P.main] : [one, one, one];
+  const cols = L.maidColor === "greens" ? [FIXED.sage, FIXED.fern, "#7FA395"] : L.maidColor === "shades" ? shadesOf : L.maidColor === "both" ? [P.main, P.main2, P.main] : [one, one, one];
   const kinds = L.maid === "mix" ? ["long", "halter", "offshoulder"] : [L.maid, L.maid, L.maid];
   const g = groomsmenLook(L, P);
   const mohCol = {main:P.main, second:P.main2, champagne:"#E4D0AC", light:mix(P.light, P.accent, .22), accent:P.accent, ...FIXED}[L.mohColor];
@@ -2342,7 +2342,7 @@ function secondarySVG(L, P){
 function maidsSVG(L, P){
   const shadesOf = [tint(P.main, .38), P.main, shade(P.main, .22)];
   const one = {main:P.main, second:P.main2, light:P.light, accent:P.accent, ...FIXED}[L.maidColor];
-  const cols = L.maidColor === "shades" ? shadesOf : L.maidColor === "both" ? [P.main, P.main2, P.main] : [one, one, one];
+  const cols = L.maidColor === "greens" ? [FIXED.sage, FIXED.fern, "#7FA395"] : L.maidColor === "shades" ? shadesOf : L.maidColor === "both" ? [P.main, P.main2, P.main] : [one, one, one];
   const kinds = L.maid === "mix" ? ["long", "halter", "offshoulder"] : [L.maid, L.maid, L.maid];
   const skins = ["#D3A07D", "#B98563", "#E2B796"], hairs = ["bun", "long", "bob"];
   let s = `<rect width="400" height="380" fill="${mix(P.light, "#FFFFFF", .45)}"/>`;
@@ -2750,7 +2750,7 @@ function renderSwatches(L, P){
     d.append(chipEl, t); row.append(d);
   }
   const list = el("ul", "sw-guide");
-  const maidTxt = {main:"the main color", second:"the second color", both:"both main colors, alternating", light:"the light color", accent:"the accent color", shades:"shades of the main color", ...FIXT}[L.maidColor];
+  const maidTxt = {main:"the main color", second:"the second color", both:"both main colors, alternating", light:"the light color", accent:"the accent color", shades:"shades of the main color", greens:"different shades of green (sage, fern, eucalyptus)", ...FIXT}[L.maidColor];
   const spTxt = {main:"the main color", champagne:"champagne or gold tones", light:"the light color", second:"the second color", accent:"the accent color", ...FIXT}[L.sponsorColor];
   for (const [who, what] of [["Principal sponsors", spTxt], ["Maid of honor & best man", ({main:"the main color", second:"the second color", champagne:"champagne", light:"the light color", accent:"the accent color", ...FIXT})[L.mohColor] + " for her dress and his tie or boutonniere"], ["Secondary sponsors, ladies", "dresses in " + maidTxt], ["Secondary sponsors, gentlemen", groomsmenText(L)], ["Details", "accent color for candles, signage, and the cake topper"]]){
     const li = el("li"); li.append(el("b", null, who + ": "), document.createTextNode(what)); list.append(li);
