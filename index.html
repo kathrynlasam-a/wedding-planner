@@ -163,6 +163,13 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
 .thanks h3{font-family:var(--display);font-style:italic;font-weight:500;font-size:30px;margin:0 0 8px}
 footer{text-align:center;padding:56px 16px max(40px,env(safe-area-inset-bottom));color:var(--muted);font-size:14px}
 footer .names{font-size:44px;color:var(--ink)}
+.names .amp{color:var(--gold-line);padding:0 .12em}
+/* phones: the names stack, with a small gold ampersand between them */
+@media (max-width:600px){
+  .hero .names{white-space:normal;font-size:clamp(54px,17vw,84px);line-height:1.05;padding-bottom:.12em}
+  .hero .names .nm,.hero .names .amp{display:block}
+  .hero .names .amp{font-size:.65em;line-height:1.15;padding:0}
+}
 
 /* lightbox */
 .lb{position:fixed;inset:0;z-index:20;background:rgba(12,16,13,.92);display:flex;align-items:center;justify-content:center;padding:56px 12px 64px}
@@ -453,7 +460,14 @@ footer .names{font-size:44px;color:var(--ink)}
   function show(inv){
     document.title = (inv.names || "Wedding") + " | Invitation";
     $("i-headline").textContent = inv.headline || "You are invited";
-    $("i-names").textContent = $("f-names").textContent = inv.names || "";
+    // names as "first" & "second", so phones can stack them
+    const putNames = box => {
+      box.replaceChildren();
+      const parts = String(inv.names || "").split(/\s*(?:&|\band\b)\s*/i).filter(Boolean);
+      if (parts.length !== 2){ box.textContent = inv.names || ""; return; }
+      box.append(el("span", "nm", parts[0]), document.createTextNode(" "), el("span", "amp", "&"), document.createTextNode(" "), el("span", "nm", parts[1]));
+    };
+    putNames($("i-names")); putNames($("f-names"));
     $("i-date").textContent = $("f-date").textContent = inv.date || "";
     $("i-time").textContent = inv.time || ""; $("i-time").hidden = !inv.time; $("i-date").hidden = !inv.date;
     const at = when(inv);
