@@ -528,6 +528,11 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
   .fact-wide{grid-column:auto}
   .status{margin-left:0;width:100%}
 }
+@media (max-width:760px){
+  #view{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  #view::-webkit-scrollbar{display:none}
+  #view button{flex:none}
+}
 @media (max-width:600px){
   .item-details{padding-left:14px}
   .gh-title{font-size:23px}
@@ -604,15 +609,18 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
 
   <div class="toolbar">
     <div class="seg" id="view" role="group" aria-label="Group items by">
-      <button type="button" data-v="timeline" aria-pressed="true">Timeline</button>
-      <button type="button" data-v="cat" aria-pressed="false">Categories</button>
-      <button type="button" data-v="roles" aria-pressed="false">Roles</button>
-      <button type="button" data-v="guests" aria-pressed="false">Guests</button>
-      <button type="button" data-v="seating" aria-pressed="false">Floor plan</button>
-      <button type="button" data-v="suppliers" aria-pressed="false">Suppliers</button>
-      <button type="button" data-v="dayof" aria-pressed="false">Wedding day</button>
+      <button type="button" data-v="timeline" aria-pressed="true">Checklist</button>
       <button type="button" data-v="budget" aria-pressed="false">Budget</button>
+      <button type="button" data-v="suppliers" aria-pressed="false">Suppliers</button>
+      <button type="button" data-v="guests" aria-pressed="false">Guests</button>
+      <button type="button" data-v="roles" aria-pressed="false">Entourage</button>
       <button type="button" data-v="look" aria-pressed="false">Look</button>
+      <button type="button" data-v="seating" aria-pressed="false">Floor plan</button>
+      <button type="button" data-v="dayof" aria-pressed="false">Wedding day</button>
+    </div>
+    <div class="seg" id="groupby" role="group" aria-label="Arrange the checklist">
+      <button type="button" data-v="timeline" aria-pressed="true">By date</button>
+      <button type="button" data-v="cat" aria-pressed="false">By category</button>
     </div>
     <div class="seg" id="filter" role="group" aria-label="Show items">
       <button type="button" data-v="all" aria-pressed="true">All</button>
@@ -621,7 +629,7 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
       <button type="button" data-v="done" aria-pressed="false">Done</button>
     </div>
     <label class="search"><span class="sr">Search</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13.2 13.2L17 17"/></svg><input id="q" type="search" placeholder="Search tasks and notes" autocomplete="off"></label>
-    <button type="button" class="btn btn-primary" id="add-btn" aria-expanded="false" aria-controls="add-form">Add item</button>
+    <button type="button" class="btn btn-primary" id="add-btn" aria-expanded="false" aria-controls="add-form">Add task</button>
     <button type="button" class="btn" id="export-btn" aria-expanded="false" aria-controls="export-panel" hidden>Export</button>
     <span class="status" id="status" aria-live="polite">Connecting…</span>
   </div>
@@ -635,8 +643,8 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
       <button type="button" class="btn btn-primary" data-ex="copy">Copy of the planner (looks the same)</button>
       <button type="button" class="btn" data-ex="all">Printable summary page</button>
       <button type="button" class="btn" data-ex="guests">Guest list (CSV)</button>
-      <button type="button" class="btn" data-ex="seating">Seat plan (CSV)</button>
-      <button type="button" class="btn" data-ex="roles">Roles (CSV)</button>
+      <button type="button" class="btn" data-ex="seating">Seating chart (CSV)</button>
+      <button type="button" class="btn" data-ex="roles">Entourage (CSV)</button>
       <button type="button" class="btn" data-ex="suppliers">Suppliers (CSV)</button>
       <button type="button" class="btn" data-ex="checklist">Checklist and costs (CSV)</button>
     </div>
@@ -677,7 +685,7 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
         <form class="r-add t-add" id="t-add">
           <label class="f t-first"><span>Add a table (name or number)</span><input id="t-name" maxlength="40" placeholder="Leave blank for the next number" autocomplete="off"></label>
           <label class="f"><span>Seats per table</span><input id="t-seats" type="number" min="1" max="30" inputmode="numeric"></label>
-          <div class="add-actions"><button type="submit" class="btn btn-primary">Add table</button><button type="button" class="btn" id="t-auto">Seat everyone left</button></div>
+          <div class="add-actions"><button type="submit" class="btn btn-primary">Add table</button><button type="button" class="btn" id="t-auto">Auto-seat guests</button></div>
         </form>
         <div class="r-sections" id="t-list"></div>
         <p class="help">Each invitation sits together at one table, and a family or party takes as many seats as its People number. Pick a table for each guest under Not seated yet, or tap Seat everyone left to fill tables in order by side and group, keeping each party together. Move anyone with the menu on their row. People who declined don’t take a seat. The table also shows on the guest’s row in Guests, and Export has the seat plan as a CSV.</p>
@@ -714,14 +722,14 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
       </section>
       <section class="roles" id="role-view" aria-labelledby="role-title" hidden>
         <div>
-          <h2 class="gh-title" id="role-title">Roles to fill</h2>
+          <h2 class="gh-title" id="role-title">Entourage and helpers</h2>
           <p class="gh-meta" id="r-meta"></p>
         </div>
         <div class="g-stats" id="r-stats"></div>
         <form class="r-add" id="r-add">
           <label class="f r-title-f"><span>Add a role</span><input id="r-title" maxlength="120" placeholder="For example: Photo booth helper" autocomplete="off"></label>
           <label class="f"><span>Section</span><select id="r-group"></select></label>
-          <label class="f"><span>People needed</span><input id="r-needed" type="number" min="1" max="40" value="1" inputmode="numeric"></label>
+          <label class="f"><span>How many</span><input id="r-needed" type="number" min="1" max="40" value="1" inputmode="numeric"></label>
           <div class="add-actions"><button type="submit" class="btn btn-primary">Add role</button></div>
         </form>
         <div class="g-tools">
@@ -1229,6 +1237,7 @@ const ui = {view:"timeline", filter:"all", q:"", expanded:new Set(), showRemoved
 try {
   const s = JSON.parse(localStorage.getItem("cwp-ui") || "{}");
   if (["cat", "timeline", "budget", "look", "guests", "roles", "suppliers", "seating", "dayof"].includes(s.view)) ui.view = s.view;
+  if (s.view === "cat" || s.view === "timeline") ui.lastList = s.view;
   if (["all","todo","behind","done"].includes(s.filter)) ui.filter = s.filter;
 } catch (e) {}
 function saveUi(){ try { localStorage.setItem("cwp-ui", JSON.stringify({view:ui.view, filter:ui.filter})); } catch (e) {} }
@@ -1297,7 +1306,7 @@ function fitPhases(){
     let n = $("plan-note");
     if (fit){
       if (!n){ n = document.createElement("div"); n.id = "plan-note"; n.className = "cd-date"; n.style.marginTop = "8px"; cd.append(n); }
-      n.textContent = "Planning starts " + fmtShort(ps) + ". Stages are fitted to your " + A + " days.";
+      n.textContent = "Planning from " + fmtShort(ps) + " · " + A + " days to plan";
     } else if (n) n.remove();
   }
 }
@@ -1423,15 +1432,22 @@ function renderSummary(items, wi){
 }
 
 function renderToolbar(wi){
-  segSet("view", ui.view);
+  const isList = ui.view === "timeline" || ui.view === "cat";
+  segSet("view", isList ? "timeline" : ui.view);
+  segSet("groupby", ui.view);
+  { const vb = $("view"), a = vb.querySelector('[aria-pressed="true"]');
+    if (a && vb.scrollWidth > vb.clientWidth && vb.dataset.at !== a.dataset.v){ vb.dataset.at = a.dataset.v; vb.scrollLeft = Math.max(0, a.offsetLeft - vb.offsetLeft - 24); } }
+  $("groupby").hidden = !isList;
+  // the cost estimate settings live on the Budget tab
+  const eb = document.querySelector(".est-bar"); if (eb){ if (eb.parentNode !== $("bud-view")) $("bud-view").firstElementChild.after(eb); eb.hidden = ui.view !== "budget"; }
   segSet("filter", ui.filter);
   $("f-behind").disabled = !wi;
   $("f-behind").title = wi ? "" : "Set your wedding date first";
-  const gv = ui.view === "guests" || ui.view === "roles" || ui.view === "suppliers" || ui.view === "seating" || ui.view === "dayof";
+  const gv = !isList;
   $("filter").hidden = gv; $("add-btn").hidden = gv;
   if (gv) closeAdd();
   { const sb = $("q").closest(".search"); if (sb) sb.style.display = ["dayof", "budget", "look"].includes(ui.view) ? "none" : ""; }
-  $("q").placeholder = ui.view === "guests" || ui.view === "seating" ? "Search guests and tables" : ui.view === "roles" ? "Search roles and names" : ui.view === "suppliers" ? "Search suppliers" : "Search tasks and notes";
+  $("q").placeholder = ui.view === "guests" || ui.view === "seating" ? "Search guests and tables" : ui.view === "roles" ? "Search the entourage" : ui.view === "suppliers" ? "Search suppliers" : "Search tasks and notes";
 }
 
 let navView = null; const navBtns = {};
@@ -1656,7 +1672,7 @@ function renderBudget(items, wi){
   const sum = (list, k) => list.reduce((a, r) => a + r[k], 0);
   const expT = sum(wedding, "exp"), spentT = sum(wedding, "spent"), sepT = sum(sep, "exp");
   const B = settings.budget;
-  $("bud-meta").textContent = `${TIER_LABEL[settings.tier][0].toUpperCase() + TIER_LABEL[settings.tier].slice(1)} · ${settings.guests} guests · ${settings.area === "prov" ? "Province" : "Metro Manila"} · ${wedding.length} items with a cost`;
+  $("bud-meta").textContent = `${wedding.length} items with a cost`;
 
   // headline figures
   const stats = $("bud-stats"); stats.replaceChildren();
@@ -2008,7 +2024,8 @@ $("tier").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   settings.tier = b.dataset.v; sDirty.add("tier"); queueSettings(0); doRender();
 });
-$("view").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; ui.view = b.dataset.v; saveUi(); doRender(); });
+$("view").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const v = b.dataset.v; ui.view = v === "timeline" && ui.view === "cat" ? "cat" : v; if (v === "timeline") ui.view = ui.lastList || ui.view; saveUi(); doRender(); });
+$("groupby").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; ui.view = ui.lastList = b.dataset.v; saveUi(); doRender(); });
 $("filter").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.disabled) return; setFilter(b.dataset.v); });
 $("q").addEventListener("input", e => { ui.q = e.target.value; renderAll(); });
 $("bud-view").addEventListener("click", e => {
@@ -3482,11 +3499,8 @@ function renderRoles(){
   const stat = (k, v, cls, sub) => { const d = el("div", "g-stat" + (cls ? " " + cls : "")); d.append(el("p", "k", k), el("p", "v", String(v))); if (sub) d.append(el("p", "sub", sub)); stats.append(d); };
   stat("People still needed", need, need ? "" : "yes", need ? "to ask or confirm" : "every role is full");
   stat("Roles filled", full, "yes", "of " + active.length);
-  stat("Partly filled", some, "", "");
-  stat("Nobody yet", none, "", "");
-  stat("Asked, no answer", waiting, "", "");
+  stat("Waiting for an answer", waiting, "", "asked, no reply yet");
   stat("Declined", declined, declined ? "no" : "", declined ? "need a replacement" : "");
-  stat("No RSVP yet", noreply, "", "role holders");
   segSet("r-filter", rUi.filter);
   const removed = all.filter(r => r.hidden).length, rm = $("r-removed"); rm.replaceChildren();
   if (removed) rm.append(document.createTextNode(`${removed} removed. `), linkBtn(rUi.showRemoved ? "Hide them" : "Show removed", "", () => { rUi.showRemoved = !rUi.showRemoved; renderAll(); }));
@@ -3863,7 +3877,7 @@ function exHtml(){
     "</style></head><body><h1>" + exEsc(names) + "</h1><p>Exported " + exEsc(new Date().toLocaleDateString("en-PH", {year:"numeric", month:"long", day:"numeric"})) + "</p>" +
     (facts.length ? "<div class=\"facts\">" + facts.map(f => "<div><b>" + exEsc(f[0]) + "</b>" + exEsc(f[1]) + "</div>").join("") + "</div>" : "") +
     sec("Guest list", "<p>" + gl.length + " invitations, " + heads(() => true) + " people. Attending " + heads(g => g.rsvp === "yes") + ", awaiting reply " + heads(g => g.rsvp === "pending") + ", declined " + heads(g => g.rsvp === "no") + ".</p>" + exTable(exGuests())) +
-    sec("Seat plan", exTable(exSeating())) + sec("Roles to fill", exTable(exRoles())) + sec("Suppliers", exTable(exSuppliers())) +
+    sec("Seating chart", exTable(exSeating())) + sec("Entourage and helpers", exTable(exRoles())) + sec("Suppliers", exTable(exSuppliers())) +
     sec("Checklist and costs", "<p>Estimated total ₱" + Math.round(est).toLocaleString("en-US") + ", spent so far ₱" + Math.round(spent).toLocaleString("en-US") + ".</p>" + exTable(exChecklist())) +
     "</body></html>";
 }
@@ -3937,7 +3951,7 @@ $("export-panel").addEventListener("click", e => {
   if (k === "copy") exSave(slug + "-planner-copy.html", exCopy(), "Your planner copy");
   else if (k === "all") exSave(slug + "-planner.html", exHtml(), "Your printable summary");
   else if (k === "guests") exSave(slug + "-guest-list.csv", exCsv(exGuests()), "The guest list");
-  else if (k === "seating") exSave(slug + "-seat-plan.csv", exCsv(exSeating()), "The seat plan");
+  else if (k === "seating") exSave(slug + "-seating-chart.csv", exCsv(exSeating()), "The seating chart");
   else if (k === "roles") exSave(slug + "-roles.csv", exCsv(exRoles()), "The roles list");
   else if (k === "suppliers") exSave(slug + "-suppliers.csv", exCsv(exSuppliers()), "The suppliers list");
   else if (k === "checklist") exSave(slug + "-checklist.csv", exCsv(exChecklist()), "The checklist");
@@ -4173,7 +4187,7 @@ function fpSection(){
   const head = document.createElement("div"); head.className = "x-head";
   const h3 = document.createElement("h3"); h3.textContent = "Room layout"; head.append(h3); sec.append(head);
   const help = document.createElement("p"); help.className = "x-help";
-  help.textContent = "Drag everything to match your venue. Tap \u21BB to turn a long table, × to remove a piece, and add more pieces below. Filled chairs show taken seats. Share a screenshot with your venue and stylist.";
+  help.textContent = "Drag everything to match your venue. Tap \u21BB to turn a piece and × to remove it. Add more pieces below, or tap Reset room to put everything back in its default spot. Filled chairs are taken seats.";
   sec.append(help);
   if (!xState.fp_seed2){
     const mine = Object.keys(xState).filter(k => k.startsWith("fp_m_"));
@@ -4247,14 +4261,15 @@ function fpSection(){
   add.addEventListener("click", () => { const id = "fp_m_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); const hm = FP_HOME[sel.value] || [50, 58, 0]; let x = hm[0], y = hm[1];
     while (Object.entries(xState).some(([k, v]) => k.startsWith("fp_m_") && v && Math.abs(v.x - x) < 2 && Math.abs(v.y - y) < 2)) { x = Math.min(96, x + 4); y = Math.min(96, y + 3); }
     xState[id] = {kind:"floor", order:0, label:sel.value, x, y, r:hm[2] ? 1 : 0}; xSave(); fpRedraw(); });
-  const rs = document.createElement("button"); rs.type = "button"; rs.className = "btn"; rs.textContent = "Default spots";
+  // reset: the full sample room, plus any extra pieces you added, everything in its default spot
+  const rs = document.createElement("button"); rs.type = "button"; rs.className = "btn"; rs.textContent = "Reset room";
   rs.addEventListener("click", () => {
-    for (const k of Object.keys(xState)) if (k.startsWith("fp_t_")) delete xState[k];
-    for (const [k, v] of Object.entries(xState)) if (k.startsWith("fp_m_") && v){ const hm = FP_HOME[FP_ALIAS[v.label] || v.label]; if (hm){ v.x = hm[0]; v.y = hm[1]; v.r = hm[2] ? 1 : 0; } }
-    xSave(); fpRedraw(); toast("Everything is back in its default spot."); });
-  const sm = document.createElement("button"); sm.type = "button"; sm.className = "btn"; sm.textContent = "Use the sample room";
-  sm.addEventListener("click", () => { fpSample(true); xSave(); fpRedraw(); toast("Sample room set up. Drag things to match your venue."); });
-  acts.append(sel, add, rs, sm); sec.append(acts);
+    const sample = new Set(FP_SAMPLE.map(x => x[0]));
+    const extra = Object.entries(xState).filter(([k, v]) => k.startsWith("fp_m_") && v && !sample.has(FP_ALIAS[v.label] || v.label)).map(([, v]) => FP_ALIAS[v.label] || v.label);
+    fpSample();
+    extra.forEach((label, i) => { const hm = FP_HOME[label] || [50, 58, 0]; xState["fp_m_x" + Date.now().toString(36) + i] = {kind:"floor", order:0, label, x:hm[0], y:hm[1], r:hm[2] ? 1 : 0}; });
+    xSave(); fpRedraw(); toast("Room reset. Everything is in its default spot."); });
+  acts.append(sel, add, rs); sec.append(acts);
   return sec;
 }
 function renderDayOf(force){
