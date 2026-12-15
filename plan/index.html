@@ -2122,24 +2122,20 @@ $("add-form").addEventListener("submit", e => {
 
 /* ---------- wedding look: drawn previews that follow the chosen style ---------- */
 // [main, second main, light, accent]
+// only green palettes: greens alone, or greens with burgundy (g sets the group in the list)
 const PALETTES = [
-  {id:"sage",      name:"Sage & blush",           c:["#8FA98C","#E0AFA6","#F4EFE3","#C9A66B"]},
-  {id:"sageblue",  name:"Sage & dusty blue",      c:["#8FA98C","#7E9BB8","#F3F1EA","#C9A66B"]},
-  {id:"dusty",     name:"Dusty blue & champagne", c:["#7E9BB8","#D9C2A0","#EEF2F6","#AEB6C0"]},
-  {id:"navy",      name:"Navy & blush",           c:["#25395E","#E2B3B0","#F3EEE4","#C9A24A"]},
-  {id:"emerald",   name:"Emerald & mint",         c:["#1F6B52","#A9C9B6","#F5EEDF","#D8BE8A"]},
-  {id:"rose",      name:"Dusty rose & mauve",     c:["#C98E95","#8E6A84","#F7EDEC","#C9A26B"]},
-  {id:"terra",     name:"Terracotta & olive",     c:["#C06A48","#7C8B5A","#F6EBDD","#C9A26B"]},
-  {id:"lavender",  name:"Lavender & pink",        c:["#A897C9","#E6BFCB","#F6F3FA","#C9B98A"]},
-  {id:"burgundy",  name:"Burgundy & blush",       c:["#7A2236","#E2A9A2","#F8EEEA","#C9A26B"]},
-  {id:"sagefern",  name:"Sage, fern & burgundy",  c:["#9FB496","#6D1F2E","#F5F1E6","#6FA076"], x:{deep1:["#2F5740","Forest green"], mid1:["#5E8C61","Fern green"], soft1:["#C9D6C2","Light sage"], deep2:["#4A1220","Deep burgundy"], soft2:["#93394C","Wine red"]}, mix:"Mixed greens"},
-  {id:"forestgold", name:"Green, burgundy & gold", c:["#566B3C","#751B2B","#FBF6EA","#C29D57"], x:{deep1:["#2F5740","Forest green"], mid1:["#5E8C61","Fern green"], soft1:["#9FB496","Sage green"], deep2:["#4A1220","Deep burgundy"], soft2:["#93394C","Wine red"], deep3:["#9C7A3C","Antique gold"]}, mix:"Mixed greens"},
-  {id:"greens",     name:"Fern, sage & forest",    c:["#4F7A52","#9DB59A","#F3F4EA","#C29D57"]},
-  {id:"forestchamp", name:"Forest & champagne",    c:["#2F5740","#D9C4A0","#F7F2E6","#BF9B55"]},
-  {id:"olivegold",  name:"Olive, moss & gold",     c:["#6E7A3F","#A8B07A","#F6F1E2","#C9A24A"]},
-  {id:"eucalyptus", name:"Eucalyptus & cream",     c:["#7FA395","#C9DAD0","#F7F4EA","#C7A66B"]},
-  {id:"emeraldburg", name:"Emerald & burgundy",    c:["#1F6B52","#7A2236","#F5EEDF","#D8BE8A"]},
+  {id:"forestrose", g:"burg", name:"Forest & burgundy roses (like our logo)", c:["#2F5740","#751B2B","#FBF6EA","#C29D57"], x:{deep1:["#1E3A2A","Deep forest"], mid1:["#566B3C","Moss green"], soft1:["#9FB496","Sage green"], deep2:["#4A1220","Deep burgundy"], soft2:["#93394C","Wine red"], deep3:["#9C7A3C","Antique gold"]}, mix:"Mixed greens"},
+  {id:"forestgold", g:"burg", name:"Green, burgundy & gold", c:["#566B3C","#751B2B","#FBF6EA","#C29D57"], x:{deep1:["#2F5740","Forest green"], mid1:["#5E8C61","Fern green"], soft1:["#9FB496","Sage green"], deep2:["#4A1220","Deep burgundy"], soft2:["#93394C","Wine red"], deep3:["#9C7A3C","Antique gold"]}, mix:"Mixed greens"},
+  {id:"sagefern", g:"burg",  name:"Sage, fern & burgundy",  c:["#9FB496","#6D1F2E","#F5F1E6","#6FA076"], x:{deep1:["#2F5740","Forest green"], mid1:["#5E8C61","Fern green"], soft1:["#C9D6C2","Light sage"], deep2:["#4A1220","Deep burgundy"], soft2:["#93394C","Wine red"]}, mix:"Mixed greens"},
+  {id:"emeraldburg", g:"burg", name:"Emerald & burgundy",    c:["#1F6B52","#7A2236","#F5EEDF","#D8BE8A"]},
+  {id:"greens", g:"green",     name:"Fern, sage & forest",    c:["#4F7A52","#9DB59A","#F3F4EA","#C29D57"]},
+  {id:"forestchamp", g:"green", name:"Forest & champagne",    c:["#2F5740","#D9C4A0","#F7F2E6","#BF9B55"]},
+  {id:"olivegold", g:"green",  name:"Olive, moss & gold",     c:["#6E7A3F","#A8B07A","#F6F1E2","#C9A24A"]},
+  {id:"eucalyptus", g:"green", name:"Eucalyptus & cream",     c:["#7FA395","#C9DAD0","#F7F4EA","#C7A66B"]},
+  {id:"emerald", g:"green",   name:"Emerald & mint",         c:["#1F6B52","#A9C9B6","#F5EEDF","#D8BE8A"]},
 ];
+const PALETTE_GROUPS = [["green", "Greens"], ["burg", "Greens & burgundy"]];
+
 const STYLES = [
   {id:"garden",  label:"Garden",  venue:"garden", recVenue:"garden",     letter:"script",  palette:"sage"},
   {id:"rustic",  label:"Rustic",  venue:"garden", recVenue:"restaurant", letter:"script",  palette:"terra"},
@@ -2179,7 +2175,7 @@ const LOOK_OPTS = {
   gmColor:[["match","Match sponsors"],["main","Theme main"],["deep1","Deep main"],["mid1","Mid main"],["soft1","Soft main"],["second","Theme second"],["deep2","Deep second"],["soft2","Soft second"],["accent","Theme accent"],["deep3","Deep accent"]],
   letter:[["classic","Classic"],["script","Script"],["modern","Modern"]],
 };
-const LOOK_DEFAULT = {style:"garden", palette:"sage", custom:["#8FA98C","#E0AFA6","#F4EFE3","#C9A66B"], venue:"garden", recVenue:"garden", gown:"aline", neck:"sweetheart", sleeve:"cap", train:"sweep", fabric:"lace", hair:"bun", headpiece:"longveil", groom:"barong", groomColor:"main", maid:"long", maidColor:"second", sponsor:"terno", sponsorColor:"main", gm:"match", gmColor:"match", moh:"match", mohColor:"main", bestman:"groom", bestmanColor:"groom", bestmanTie:"neck", bestmanTieColor:"moh", bestmanPantsColor:"groom", groomTie:"neck", groomPantsColor:"suit", guestColor:"mixed", groomTieColor:"main", letter:"script"};
+const LOOK_DEFAULT = {style:"garden", palette:"forestrose", custom:["#8FA98C","#E0AFA6","#F4EFE3","#C9A66B"], venue:"garden", recVenue:"garden", gown:"aline", neck:"sweetheart", sleeve:"cap", train:"sweep", fabric:"lace", hair:"bun", headpiece:"longveil", groom:"barong", groomColor:"main", maid:"long", maidColor:"second", sponsor:"terno", sponsorColor:"main", gm:"match", gmColor:"match", moh:"match", mohColor:"main", bestman:"groom", bestmanColor:"groom", bestmanTie:"neck", bestmanTieColor:"moh", bestmanPantsColor:"groom", groomTie:"neck", groomPantsColor:"suit", guestColor:"mixed", groomTieColor:"main", letter:"script"};
 // older saved choices, mapped to the palette-based ones
 const OLD_COLORS = {forest:"deep1", fern:"mid1", sage:"soft1", burgundy:"second", gold:"accent", greens:"mixed"};
 const CHAMPAGNE = "#E4D0AC";
@@ -2193,7 +2189,7 @@ function cleanLook(d){
   const pick = (k, list) => list.some(o => o[0] === d[k]) ? d[k] : LOOK_DEFAULT[k];
   const out = {
     style: STYLES.some(s => s.id === d.style) ? d.style : LOOK_DEFAULT.style,
-    palette: d.palette === "custom" || PALETTES.some(p => p.id === d.palette) ? d.palette : LOOK_DEFAULT.palette,
+    palette: PALETTES.some(p => p.id === d.palette) ? d.palette : LOOK_DEFAULT.palette,
     custom: Array.isArray(d.custom) && d.custom.every(c => HEX.test(c)) && (d.custom.length === 4 || d.custom.length === 3)
       ? (d.custom.length === 4 ? d.custom.slice() : [d.custom[0], LOOK_DEFAULT.custom[1], d.custom[1], d.custom[2]])
       : LOOK_DEFAULT.custom.slice(),
@@ -3060,7 +3056,11 @@ function buildLookControls(){
   const theme = group("Theme", true);
   const tg = el("div", "look-theme"); theme.append(tg);
   row(tg, "Style", "style", STYLES.map(s => [s.id, s.label]));
-  const pr = row(tg, "Colors", "palette", PALETTES.map(p => [p.id, p.name]).concat([["custom", "Custom colors"]]));
+  const pr = row(tg, "Colors", "palette", []);
+  { const ps = pr.querySelector("select");
+    for (const [gid, gname] of PALETTE_GROUPS){ const og = el("optgroup"); og.label = gname;
+      for (const p of PALETTES.filter(p => p.g === gid)){ const o = el("option", null, p.name); o.value = p.id; og.append(o); }
+      ps.append(og); } }
   pr.querySelector(".sel").prepend(el("span", "pal-dots"));
   const custom = el("div", "look-custom"); custom.id = "look-custom";
   ["Main", "Second", "Light", "Accent"].forEach((t, i) => { const lab = el("label", "cust"); const inp = el("input"); inp.type = "color"; inp.id = "look-c" + i; inp.dataset.ci = i; lab.append(inp, document.createTextNode(" " + t)); custom.append(lab); });
