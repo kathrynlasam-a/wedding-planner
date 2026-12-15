@@ -365,6 +365,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .look-group .seg{display:flex;flex-wrap:wrap;gap:6px;background:transparent;border:0;padding:0;box-shadow:none;border-radius:0}
 .look-group .seg button{border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13.5px;background:transparent}
 .look-group .seg button:hover{border-color:var(--ink-2)}
+.look-group .seg button{white-space:normal;text-align:left;max-width:100%}
 .look-group .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
 .look-group .look-row .k{font-size:11.5px}
 .look-custom{grid-column:auto}
@@ -2105,7 +2106,7 @@ const PALETTES = [
   {id:"terra",     name:"Terracotta & olive",     c:["#C06A48","#7C8B5A","#F6EBDD","#C9A26B"]},
   {id:"lavender",  name:"Lavender & pink",        c:["#A897C9","#E6BFCB","#F6F3FA","#C9B98A"]},
   {id:"burgundy",  name:"Burgundy & blush",       c:["#7A2236","#E2A9A2","#F8EEEA","#C9A26B"]},
-  {id:"sagefern",  name:"Sage, fern & burgundy",  c:["#9FB496","#6D1F2E","#F5F1E6","#6FA076"]},
+  {id:"sagefern",  name:"Sage, fern & burgundy",  c:["#9FB496","#6D1F2E","#F5F1E6","#6FA076"], x:{deep1:["#2F5740","Forest green"], mid1:["#5E8C61","Fern green"], soft1:["#C9D6C2","Light sage"], deep2:["#4A1220","Deep burgundy"], soft2:["#93394C","Wine red"]}, mix:"Mixed greens"},
   {id:"forestgold", name:"Green, burgundy & gold", c:["#566B3C","#751B2B","#FBF6EA","#C29D57"], x:{deep1:["#2F5740","Forest green"], mid1:["#5E8C61","Fern green"], soft1:["#9FB496","Sage green"], deep2:["#4A1220","Deep burgundy"], soft2:["#93394C","Wine red"], deep3:["#9C7A3C","Antique gold"]}, mix:"Mixed greens"},
   {id:"greens",     name:"Fern, sage & forest",    c:["#4F7A52","#9DB59A","#F3F4EA","#C29D57"]},
   {id:"forestchamp", name:"Forest & champagne",    c:["#2F5740","#D9C4A0","#F7F2E6","#BF9B55"]},
@@ -2893,6 +2894,7 @@ function colorName(hex){
   if (h < 15 || h >= 340) return dark ? "Burgundy" : light ? "Blush" : "Rose red";
   if (h < 28) return dark ? "Brown" : light ? "Peach" : "Terracotta";
   if (h < 65) return light ? "Champagne" : dark ? "Olive brown" : "Gold";
+  if (h >= 65 && h < 170 && sat < .3 && l > .55) return "Sage green";
   if (h < 170) return dark ? "Forest green" : light ? "Sage green" : h < 110 ? "Moss green" : "Fern green";
   if (h < 260) return dark ? "Navy" : light ? "Dusty blue" : "Blue";
   return light ? "Lavender" : "Plum";
