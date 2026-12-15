@@ -2124,15 +2124,15 @@ $("add-form").addEventListener("submit", e => {
 // [main, second main, light, accent]
 // only green palettes: greens alone, or greens with burgundy (g sets the group in the list)
 const PALETTES = [
-  {id:"forestrose", g:"burg", name:"Forest & burgundy roses (like our logo)", c:["#2F5740","#751B2B","#FBF6EA","#C29D57"], x:{deep1:["#1E3A2A","Deep forest"], mid1:["#566B3C","Moss green"], soft1:["#9FB496","Sage green"], deep2:["#4A1220","Deep burgundy"], soft2:["#93394C","Wine red"], deep3:["#9C7A3C","Antique gold"]}, mix:"Mixed greens"},
-  {id:"forestgold", g:"burg", name:"Green, burgundy & gold", c:["#566B3C","#751B2B","#FBF6EA","#C29D57"], x:{deep1:["#2F5740","Forest green"], mid1:["#5E8C61","Fern green"], soft1:["#9FB496","Sage green"], deep2:["#4A1220","Deep burgundy"], soft2:["#93394C","Wine red"], deep3:["#9C7A3C","Antique gold"]}, mix:"Mixed greens"},
-  {id:"sagefern", g:"burg",  name:"Sage, fern & burgundy",  c:["#9FB496","#6D1F2E","#F5F1E6","#6FA076"], x:{deep1:["#2F5740","Forest green"], mid1:["#5E8C61","Fern green"], soft1:["#C9D6C2","Light sage"], deep2:["#4A1220","Deep burgundy"], soft2:["#93394C","Wine red"]}, mix:"Mixed greens"},
-  {id:"emeraldburg", g:"burg", name:"Emerald & burgundy",    c:["#1F6B52","#7A2236","#F5EEDF","#D8BE8A"]},
-  {id:"greens", g:"green",     name:"Fern, sage & forest",    c:["#4F7A52","#9DB59A","#F3F4EA","#C29D57"]},
-  {id:"forestchamp", g:"green", name:"Forest & champagne",    c:["#2F5740","#D9C4A0","#F7F2E6","#BF9B55"]},
-  {id:"olivegold", g:"green",  name:"Olive, moss & gold",     c:["#6E7A3F","#A8B07A","#F6F1E2","#C9A24A"]},
-  {id:"eucalyptus", g:"green", name:"Eucalyptus & cream",     c:["#7FA395","#C9DAD0","#F7F4EA","#C7A66B"]},
-  {id:"emerald", g:"green",   name:"Emerald & mint",         c:["#1F6B52","#A9C9B6","#F5EEDF","#D8BE8A"]},
+  {id:"forestrose", g:"burg", name:"Forest & burgundy roses (like our logo)", c:["#2F5740","#751B2B","#FBF6EA","#C29D57"], x:["deepforest","fern","moss","sage","deepburg","wine","softburg","antgold"]},
+  {id:"forestgold", g:"burg", name:"Green, burgundy & gold", c:["#566B3C","#751B2B","#FBF6EA","#C29D57"], x:["forest","fern","sage","deepforest","deepburg","wine","softburg","antgold"]},
+  {id:"sagefern", g:"burg",  name:"Sage, fern & burgundy",  c:["#9FB496","#6D1F2E","#F5F1E6","#6FA076"], x:["forest","fern","moss","lightsage","deepburg","wine","softburg"]},
+  {id:"emeraldburg", g:"burg", name:"Emerald & burgundy",    c:["#1F6B52","#7A2236","#F5EEDF","#D8BE8A"], x:["forest","fern","sage","deepburg","wine","softburg"]},
+  {id:"greens", g:"green",     name:"Fern, sage & forest",    c:["#4F7A52","#9DB59A","#F3F4EA","#C29D57"], x:["deepforest","forest","moss","lightsage"]},
+  {id:"forestchamp", g:"green", name:"Forest & champagne",    c:["#2F5740","#D9C4A0","#F7F2E6","#BF9B55"], x:["deepforest","fern","moss","sage"]},
+  {id:"olivegold", g:"green",  name:"Olive, moss & gold",     c:["#6E7A3F","#A8B07A","#F6F1E2","#C9A24A"], x:["forest","fern","sage"]},
+  {id:"eucalyptus", g:"green", name:"Eucalyptus & cream",     c:["#7FA395","#C9DAD0","#F7F4EA","#C7A66B"], x:["forest","fern","sage"]},
+  {id:"emerald", g:"green",   name:"Emerald & mint",         c:["#1F6B52","#A9C9B6","#F5EEDF","#D8BE8A"], x:["forest","fern","sage"]},
 ];
 const PALETTE_GROUPS = [["green", "Greens"], ["burg", "Greens & burgundy"]];
 
@@ -2155,29 +2155,38 @@ const LOOK_OPTS = {
   hair:[["bun","High bun"],["low","Low chignon"],["halfup","Half-up, half-down"],["waves","Loose waves"],["braid","Braided crown"],["pony","Sleek ponytail"],["side","Side-swept curls"],["bob","Short bob"]],
   headpiece:[["longveil","Long veil"],["shortveil","Short veil"],["crown","Flower crown"],["comb","Pearl comb"],["none","None"]],
   groom:[["barong","Barong"],["suit","Suit"]],
-  groomColor:[["black","Black"],["white","White"],["charcoal","Charcoal"],["tan","Tan"],["main","Theme main"],["deep1","Deep main"],["mid1","Mid main"],["second","Theme second"],["deep2","Deep second"]],
-  groomPantsColor:[["suit","Match the suit"],["black","Black"],["charcoal","Charcoal"],["white","White"],["tan","Tan"],["main","Theme main"],["deep1","Deep main"],["second","Theme second"],["deep2","Deep second"]],
+  groomColor:[["black","Black"],["white","White"],["charcoal","Charcoal"],["tan","Tan"],["main","Theme main"],["deepforest","Deep forest"],["forest","Forest green"],["fern","Fern green"],["moss","Moss green"],["second","Theme second"],["deepburg","Deep burgundy"]],
+  groomPantsColor:[["suit","Match the suit"],["black","Black"],["charcoal","Charcoal"],["white","White"],["tan","Tan"],["main","Theme main"],["deepforest","Deep forest"],["forest","Forest green"],["fern","Fern green"],["moss","Moss green"],["second","Theme second"],["deepburg","Deep burgundy"]],
   groomTie:[["neck","Necktie"],["bow","Bow tie"],["none","No tie"]],
-  groomTieColor:[["black","Black"],["main","Theme main"],["deep1","Deep main"],["mid1","Mid main"],["soft1","Soft main"],["second","Theme second"],["deep2","Deep second"],["soft2","Soft second"],["accent","Theme accent"],["deep3","Deep accent"],["champagne","Champagne"]],
+  groomTieColor:[["black","Black"],["main","Theme main"],["deepforest","Deep forest"],["forest","Forest green"],["fern","Fern green"],["moss","Moss green"],["sage","Sage green"],["lightsage","Light sage"],["second","Theme second"],["deepburg","Deep burgundy"],["wine","Wine red"],["softburg","Soft burgundy"],["accent","Theme accent"],["antgold","Antique gold"],["champagne","Champagne"]],
   maid:[["long","Long A-line"],["offshoulder","Off-shoulder"],["halter","Halter"],["short","Short"],["mix","Mix & match"]],
-  maidColor:[["main","Theme main"],["deep1","Deep main"],["mid1","Mid main"],["soft1","Soft main"],["second","Theme second"],["deep2","Deep second"],["soft2","Soft second"],["accent","Theme accent"],["deep3","Deep accent"],["champagne","Champagne"],["light","Theme light"],["mixed","Mixed shades"],["shades","Shades of theme main"],["both","Theme main + second"]],
+  maidColor:[["main","Theme main"],["deepforest","Deep forest"],["forest","Forest green"],["fern","Fern green"],["moss","Moss green"],["sage","Sage green"],["lightsage","Light sage"],["second","Theme second"],["deepburg","Deep burgundy"],["wine","Wine red"],["softburg","Soft burgundy"],["accent","Theme accent"],["antgold","Antique gold"],["champagne","Champagne"],["light","Theme light"],["mixed","Mixed shades"],["shades","Shades of theme main"],["both","Theme main + second"]],
   sponsor:[["terno","Filipiniana & barong"],["gown","Gowns & barong"],["suit","Gowns & suits"]],
-  sponsorColor:[["main","Theme main"],["deep1","Deep main"],["mid1","Mid main"],["soft1","Soft main"],["second","Theme second"],["deep2","Deep second"],["soft2","Soft second"],["accent","Theme accent"],["deep3","Deep accent"],["champagne","Champagne"],["light","Theme light"]],
+  sponsorColor:[["main","Theme main"],["deepforest","Deep forest"],["forest","Forest green"],["fern","Fern green"],["moss","Moss green"],["sage","Sage green"],["lightsage","Light sage"],["second","Theme second"],["deepburg","Deep burgundy"],["wine","Wine red"],["softburg","Soft burgundy"],["accent","Theme accent"],["antgold","Antique gold"],["champagne","Champagne"],["light","Theme light"]],
   gm:[["match","Match sponsors"],["barong","Barong"],["suit","Suit"]],
   moh:[["match","Same as bridesmaids"],["long","Long A-line"],["offshoulder","Off-shoulder"],["halter","Halter"],["short","Short"]],
-  mohColor:[["main","Theme main"],["deep1","Deep main"],["mid1","Mid main"],["soft1","Soft main"],["second","Theme second"],["deep2","Deep second"],["soft2","Soft second"],["accent","Theme accent"],["deep3","Deep accent"],["champagne","Champagne"],["light","Theme light"]],
+  mohColor:[["main","Theme main"],["deepforest","Deep forest"],["forest","Forest green"],["fern","Fern green"],["moss","Moss green"],["sage","Sage green"],["lightsage","Light sage"],["second","Theme second"],["deepburg","Deep burgundy"],["wine","Wine red"],["softburg","Soft burgundy"],["accent","Theme accent"],["antgold","Antique gold"],["champagne","Champagne"],["light","Theme light"]],
   bestman:[["groom","Match the groom"],["barong","Barong"],["suit","Suit"]],
-  bestmanPantsColor:[["groom","Same as groom"],["suit","Match the suit"],["black","Black"],["charcoal","Charcoal"],["white","White"],["tan","Tan"],["main","Theme main"],["deep1","Deep main"],["second","Theme second"],["deep2","Deep second"]],
+  bestmanPantsColor:[["groom","Same as groom"],["suit","Match the suit"],["black","Black"],["charcoal","Charcoal"],["white","White"],["tan","Tan"],["main","Theme main"],["deepforest","Deep forest"],["forest","Forest green"],["fern","Fern green"],["moss","Moss green"],["second","Theme second"],["deepburg","Deep burgundy"]],
   guestColor:[["code","Greens, ivory, champagne, beige & soft burgundy"],["mixed","Mixed shades"],["main","Theme main"],["neutral","Neutrals"],["any","Any color"]],
   bestmanTie:[["neck","Necktie"],["bow","Bow tie"],["none","No tie"]],
-  bestmanTieColor:[["moh","Match maid of honor"],["black","Black"],["main","Theme main"],["deep1","Deep main"],["mid1","Mid main"],["soft1","Soft main"],["second","Theme second"],["deep2","Deep second"],["soft2","Soft second"],["accent","Theme accent"],["deep3","Deep accent"],["champagne","Champagne"]],
-  bestmanColor:[["groom","Same as groom"],["black","Black"],["white","White"],["charcoal","Charcoal"],["tan","Tan"],["main","Theme main"],["deep1","Deep main"],["mid1","Mid main"],["second","Theme second"],["deep2","Deep second"]],
-  gmColor:[["match","Match sponsors"],["main","Theme main"],["deep1","Deep main"],["mid1","Mid main"],["soft1","Soft main"],["second","Theme second"],["deep2","Deep second"],["soft2","Soft second"],["accent","Theme accent"],["deep3","Deep accent"]],
+  bestmanTieColor:[["moh","Match maid of honor"],["black","Black"],["main","Theme main"],["deepforest","Deep forest"],["forest","Forest green"],["fern","Fern green"],["moss","Moss green"],["sage","Sage green"],["lightsage","Light sage"],["second","Theme second"],["deepburg","Deep burgundy"],["wine","Wine red"],["softburg","Soft burgundy"],["accent","Theme accent"],["antgold","Antique gold"],["champagne","Champagne"]],
+  bestmanColor:[["groom","Same as groom"],["black","Black"],["white","White"],["charcoal","Charcoal"],["tan","Tan"],["main","Theme main"],["deepforest","Deep forest"],["forest","Forest green"],["fern","Fern green"],["moss","Moss green"],["second","Theme second"],["deepburg","Deep burgundy"]],
+  gmColor:[["match","Match sponsors"],["main","Theme main"],["deepforest","Deep forest"],["forest","Forest green"],["fern","Fern green"],["moss","Moss green"],["sage","Sage green"],["lightsage","Light sage"],["second","Theme second"],["deepburg","Deep burgundy"],["wine","Wine red"],["softburg","Soft burgundy"],["accent","Theme accent"],["antgold","Antique gold"]],
   letter:[["classic","Classic"],["script","Script"],["modern","Modern"]],
 };
 const LOOK_DEFAULT = {style:"garden", palette:"forestrose", custom:["#8FA98C","#E0AFA6","#F4EFE3","#C9A66B"], venue:"garden", recVenue:"garden", gown:"aline", neck:"sweetheart", sleeve:"cap", train:"sweep", fabric:"lace", hair:"bun", headpiece:"longveil", groom:"barong", groomColor:"main", maid:"long", maidColor:"second", sponsor:"terno", sponsorColor:"main", gm:"match", gmColor:"match", moh:"match", mohColor:"main", bestman:"groom", bestmanColor:"groom", bestmanTie:"neck", bestmanTieColor:"moh", bestmanPantsColor:"groom", groomTie:"neck", groomPantsColor:"suit", guestColor:"mixed", groomTieColor:"main", letter:"script"};
-// older saved choices, mapped to the palette-based ones
-const OLD_COLORS = {forest:"deep1", fern:"mid1", sage:"soft1", burgundy:"second", gold:"accent", greens:"mixed"};
+// named shades for the entourage: each palette offers some of them, and a shade keeps its name in every palette
+const SHADES = {deepforest:["#1E3A2A","Deep forest"], forest:["#2F5740","Forest green"], fern:["#5E8C61","Fern green"], moss:["#566B3C","Moss green"],
+  sage:["#9FB496","Sage green"], lightsage:["#C9D6C2","Light sage"], deepburg:["#4A1220","Deep burgundy"], wine:["#93394C","Wine red"],
+  softburg:["#9E4B5B","Soft burgundy"], antgold:["#9C7A3C","Antique gold"]};
+const SHADE_FAMILY = {deepforest:"main", forest:"main", fern:"main", moss:"main", sage:"main", lightsage:"main", deepburg:"second", wine:"second", softburg:"second", antgold:"accent"};
+// older saved choices
+const OLD_COLORS = {burgundy:"second", gold:"accent", greens:"mixed"};
+// choices saved by position (deep/mid/soft) before shades had names, per palette
+const LEGACY_SHADES = {forestgold:{deep1:"forest", mid1:"fern", soft1:"sage", deep2:"deepburg", soft2:"wine", deep3:"antgold"},
+  sagefern:{deep1:"forest", mid1:"fern", soft1:"lightsage", deep2:"deepburg", soft2:"wine"},
+  forestrose:{deep1:"deepforest", mid1:"moss", soft1:"sage", deep2:"deepburg", soft2:"wine", deep3:"antgold"}};
 const CHAMPAGNE = "#E4D0AC";
 const NEUTRAL = {black:["#1E1F23", "Black"], white:["#F2EFE8", "White"], charcoal:["#3B4049", "Charcoal"], tan:["#B79B76", "Tan"]};
 const LEAF = {garden:"#6E8B5B", rustic:"#7A8656", modern:"#5E7D69", classic:"#667C5E", beach:"#3F8A64", boho:"#8C8F68"};
@@ -2195,7 +2204,11 @@ function cleanLook(d){
       : LOOK_DEFAULT.custom.slice(),
   };
   if (!d.groomPantsColor && d.groomColor && !NEUTRAL[d.groomColor] && d.groomColor !== "main") d = {...d, groomPantsColor:"black"};
-  for (const k in LOOK_OPTS){ if (/Color$/.test(k) && OLD_COLORS[d[k]]) d = {...d, [k]:OLD_COLORS[d[k]]}; out[k] = pick(k, LOOK_OPTS[k]); }
+  for (const k in LOOK_OPTS){
+    if (/Color$/.test(k) && OLD_COLORS[d[k]]) d = {...d, [k]:OLD_COLORS[d[k]]};
+    if (/Color$/.test(k) && /^(deep|mid|soft)\d$/.test(d[k])){ const m = LEGACY_SHADES[out.palette] || {}; d = {...d, [k]:m[d[k]] || (/2$/.test(d[k]) ? "second" : /3$/.test(d[k]) ? "accent" : "main")}; }
+    out[k] = pick(k, LOOK_OPTS[k]);
+  }
   return out;
 }
 
@@ -2210,11 +2223,13 @@ function lookColors(L){
   const c = pal ? pal.c : L.custom;
   const n0 = colorName(c[0]).toLowerCase(), n1 = colorName(c[1]).toLowerCase();
   // extra shades for the entourage: the palette's own, or lighter and deeper versions of its two main colors
-  const xs = pal && pal.x ? pal.x : {deep1:[shade(c[0], .35), "Deep " + n0], soft1:[tint(c[0], .45), "Soft " + n0], deep2:[shade(c[1], .3), "Deep " + n1], soft2:[tint(c[1], .4), "Soft " + n1]};
+  const xs = {}; for (const k of (pal && pal.x) || []) xs[k] = SHADES[k];
+  // a named shade that is one of the theme colors also counts, so it keeps its name across palettes
+  for (const k in SHADES) if (!xs[k] && c.slice(0, 4).some(h => h.toUpperCase() === SHADES[k][0].toUpperCase())) xs[k] = SHADES[k];
   const x = {champagne:CHAMPAGNE}, xn = {champagne:"Champagne"};
   for (const k in xs){ x[k] = xs[k][0]; xn[k] = xs[k][1]; }
-  const mixCols = [x.soft1, x.mid1 || c[0], x.deep1];
-  return {main:c[0], main2:c[1], light:c[2], accent:c[3], leaf:LEAF[L.style] || LEAF.garden, x, xn, mixCols, mixName:(pal && pal.mix) || "Mixed " + n0 + " shades"};
+  const mixCols = [x.sage || x.lightsage || tint(c[0], .45), x.fern || x.moss || c[0], x.forest || x.deepforest || shade(c[0], .35)];
+  return {main:c[0], main2:c[1], light:c[2], accent:c[3], leaf:LEAF[L.style] || LEAF.garden, x, xn, mixCols, mixName:"Mixed greens"};
 }
 
 /* seeded randomness so drawings stay put between redraws */
@@ -2770,7 +2785,7 @@ function guestCols(L, P){
   if (L.guestColor === "neutral") return ["#E8DCC8", "#CFC3B0", "#9A9188", "#E4D0AC", "#B9AFA2", "#D9CDBA"];
   if (L.guestColor === "any") return ["#7E9BB8", "#C98E95", "#D9C2A0", "#8E6A84", "#6E8B5B", "#B97A5B", "#25395E"];
   if (L.guestColor === "main") return [P.main, tint(P.main, .15), shade(P.main, .12)];
-  return [P.x.soft1 || tint(P.main, .45), P.x.mid1 || P.main, P.x.deep1 || shade(P.main, .35), P.main];
+  return P.mixCols.concat([P.main]);
 }
 function groupSVG(L, P){
   const W = 1200, H = 440, bg = mix(P.light, "#FFFFFF", .45);
@@ -2951,7 +2966,7 @@ function renderSwatches(L, P){
   }
   const row2 = el("div", "sw-row");
   const themeHex = [P.main, P.main2, P.light, P.accent].map(c => c.toUpperCase()), themeNames = [P.main, P.main2, P.light, P.accent].map(colorName);
-  for (const [label, c] of ["deep1", "mid1", "soft1", "deep2", "soft2", "deep3", "champagne"].filter(k => P.x[k]).map(k => [P.xn[k], P.x[k]])){
+  for (const [label, c] of Object.keys(SHADES).concat(["champagne"]).filter(k => P.x[k]).map(k => [P.xn[k], P.x[k]])){
     if (themeHex.includes(c.toUpperCase()) || themeNames.includes(label)) continue;
     const d = el("div", "sw-item"); const chipEl = el("span", "sw-chip"); chipEl.style.background = c;
     const t = el("span", "sw-text"); t.append(el("b", null, label), el("span", null, c.toUpperCase()));
@@ -2986,12 +3001,14 @@ function renderLook(){
       const k = sel.dataset.k, cur = L[k];
       if (/Color$/.test(k)){
         // which colors to offer: theme colors by their real names, then extra shades that don't repeat one
-        const opts = LOOK_OPTS[k].map(o => o[0]).filter(v => !(((v === "both" || v === "shades" || v === "light") && cur !== v) || (/^(deep|mid|soft)\d$/.test(v) && !PP.x[v])));
+        const opts = LOOK_OPTS[k].map(o => o[0]).filter(v => !(((v === "both" || v === "shades" || v === "light") && cur !== v) || (SHADES[v] && !PP.x[v])));
+        // a theme color that is also a named shade shows once, under the shade's name (so it keeps its name in other palettes)
+        const same = (a, b) => a.toUpperCase() === b.toUpperCase();
         const show = opts.filter(v => {
-          if (!PP.x[v] || v === "champagne") return true;
-          const twin = opts.find(x => slotHex[x] && (cname(L, x) === cname(L, v) || slotHex[x].toUpperCase() === PP.x[v].toUpperCase()));
-          return !twin || cur === v;
-        }).filter(v => !(slotHex[v] && cur !== v && opts.some(x => PP.x[x] && cur === x && cname(L, x) === cname(L, v))));
+          if (slotHex[v]){ const twin = opts.find(x => PP.x[x] && x !== "champagne" && same(PP.x[x], slotHex[v])); return !twin || cur === v; }
+          if (PP.x[v] && v !== "champagne"){ const twin = opts.find(x => slotHex[x] && same(slotHex[x], PP.x[v])); return !(twin && cur === twin); }
+          return true;
+        });
         const sig = show.map(v => v + ":" + cname(L, v)).join("|");
         if (sel.dataset.sig !== sig){ sel.replaceChildren(...show.map(v => { const o = el("option", null, v === "code" ? "Greens, neutrals & burgundy" : cname(L, v)); o.value = v; return o; })); sel.dataset.sig = sig; }
         const dot = sel.parentNode.querySelector(".cdot"); if (dot) dot.style.background = special(k, cur) || sp[cur] || "transparent";
@@ -3092,7 +3109,7 @@ function setLook(patch){
   const L = cleanLook(settings.look);
   if (patch.palette && patch.palette !== L.palette){
     const nx = lookColors({...L, palette:patch.palette}).x;
-    for (const k in LOOK_OPTS) if (/Color$/.test(k) && /^(deep|mid|soft)\d$/.test(L[k]) && !nx[L[k]]) patch[k] = /2$/.test(L[k]) ? "second" : /3$/.test(L[k]) ? "accent" : "main";
+    for (const k in LOOK_OPTS) if (/Color$/.test(k) && SHADES[L[k]] && !nx[L[k]]) patch[k] = SHADE_FAMILY[L[k]];
   }
   settings.look = Object.assign(L, patch);
   sDirty.add("look"); queueSettings(400); renderAll();
