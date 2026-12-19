@@ -542,7 +542,18 @@ footer .names{font-size:44px;color:var(--ink)}
 
     // entourage
     const pl = $("party-list"); pl.replaceChildren();
-    for (const p of list(inv, "party")){ const [role, names] = p.length > 1 ? p : ["", p[0]]; const d = el("div", "fade"); if (role) d.append(el("h3", null, role)); d.append(el("p", null, (names || "").replace(/\s*;\s*/g, "\n"))); pl.append(d); }
+    // the planner's Entourage tab first, then any extra rows typed into the Invite tab (party1, party2...)
+    let auto = []; try { auto = JSON.parse(inv.entourage || "[]"); } catch (e) {}
+    const shown = new Set();
+    for (const [role, names] of Array.isArray(auto) ? auto : []){
+      if (!role || !Array.isArray(names) || !names.length) continue;
+      const d = el("div", "fade"); d.append(el("h3", null, role), el("p", null, names.join("\n"))); pl.append(d); shown.add(String(role).toLowerCase());
+    }
+    for (const p of list(inv, "party")){
+      const [role, names] = p.length > 1 ? p : ["", p[0]];
+      if (role && shown.has(role.toLowerCase())) continue;
+      const d = el("div", "fade"); if (role) d.append(el("h3", null, role)); d.append(el("p", null, (names || "").replace(/\s*;\s*/g, "\n"))); pl.append(d);
+    }
     $("party").hidden = !pl.children.length;
 
     // gifts, faq, note

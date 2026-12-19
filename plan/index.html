@@ -1372,6 +1372,7 @@ let raf = 0;
 function renderAll(){ gVer++; if (raf) return; raf = requestAnimationFrame(() => { raf = 0; doRender(); }); }
 function doRender(){
   { const t = ((settings.names || "").trim() ? settings.names.trim() + " · " : "") + "Wedding planner"; if (document.title !== t) document.title = t; }
+  if (!applying) syncEntourage();
   if (mode === "local") persistLocal();
   if (raf){ cancelAnimationFrame(raf); raf = 0; }
   const wi = wedInfo();
@@ -1972,6 +1973,7 @@ function applySettings(d){
     area: d.area === "prov" ? "prov" : "mm",
     planStart: parseDate(d.planStart) ? d.planStart : "",
     look: d.look && typeof d.look === "object" ? cleanLook(d.look) : null,
+    entourage: Array.isArray(d.entourage) ? d.entourage.filter(x => Array.isArray(x) && x.length === 2 && Array.isArray(x[1])).slice(0, 40) : [],
   };
   if (s.sameVenue) s.reception = s.church;
   for (const k in s) if (!sDirty.has(k)) settings[k] = s[k];
@@ -3377,6 +3379,23 @@ const R_TPL = [
   ["rl-speakers","Reception","Speakers and toasts",2,"Ask early and give each person a time limit."],
 ].map((r, i) => ({id:r[0], group:r[1], title:r[2], needed:r[3], hint:r[4], order:i}));
 const R_TPLMAP = Object.fromEntries(R_TPL.map(t => [t.id, t]));
+// the entourage as guests see it on the invitation: who is in each role, in the usual order
+const ENTOURAGE_SHOW = [["rl-pastor","Officiating pastor"],["rl-principal","Principal sponsors"],["rl-bestman","Best man"],["rl-moh","Maid of honor"],
+  ["rl-groomsmen","Groomsmen"],["rl-bridesmaids","Bridesmaids"],["rl-candle","Candle sponsors"],["rl-veil","Veil sponsors"],["rl-cord","Cord sponsors"],
+  ["rl-bible","Bible bearer"],["rl-ring","Ring bearer"],["rl-coin","Coin bearer"],["rl-flower","Flower girls"]];
+function entourageList(){
+  const roles = roleList(), byId = Object.fromEntries(roles.map(r => [r.id, r]));
+  const names = r => r.hidden ? [] : r.members.filter(m => m.rsvp !== "no").map(m => m.name).concat(r.legacy).filter(Boolean);
+  const out = [];
+  for (const [id, title] of ENTOURAGE_SHOW){ const r = byId[id]; if (r && names(r).length) out.push([title, names(r)]); }
+  for (const r of roles) if (r.custom && ["Wedding party", "Sponsors", "Little ones"].includes(r.group) && names(r).length) out.push([r.title, names(r)]);
+  return out;
+}
+function syncEntourage(){
+  const ent = entourageList();
+  if (JSON.stringify(ent) === JSON.stringify(settings.entourage || [])) return false;
+  settings.entourage = ent; sDirty.add("entourage"); return true;
+}
 let rState = {}, rExists = new Set(), rSkipped = false;
 const rRows = new Map(), rSecs = {};
 const rOverlay = {}, rDeleting = new Set();
@@ -4467,6 +4486,8 @@ function schedulePush(){
   sync.dirty = true; syncLabel("Sheet: saving…");
   clearTimeout(pushT); pushT = setTimeout(syncPush, 1500);
 }
+// after the Sheet's copy is applied, bring the invitation's entourage up to date (and save it if it changed)
+function endApplying(){ applying = false; if (syncEntourage() && mode === "local") persistLocal(); }
 /* Saving safely when several devices are open: each device remembers the copy it last
    synced (the base). Before saving, it fetches the Sheet's copy; if someone else saved in the
    meantime, it keeps their copy and puts back only what changed on this device since the base.
@@ -4504,7 +4525,7 @@ async function syncPush(){
     if (r.rev !== "0" && r.rev !== sync.rev && r.data){
       data = mergeData(syncBase, JSON.parse(JSON.stringify(data)), r.data);
       applying = true; applyData(JSON.parse(JSON.stringify(data))); lastSnap = null; renderAll();
-      setTimeout(() => { applying = false; }, 600);
+      setTimeout(endApplying, 600);
     }
     const j = await syncCall("push", data); sync.rev = j.rev; saveSyncCfg(); setBase(); syncLabel("Sheet: synced");
   }
@@ -4519,7 +4540,7 @@ async function syncPull(){
     if (j.rev === "0") { sync.busy = false; await syncPush(); return; }
     if (j.rev !== sync.rev && !sync.dirty) {
       applying = true; applyData(j.data); sync.rev = j.rev; saveSyncCfg(); setBase(); lastSnap = null; renderAll();
-      setTimeout(() => { applying = false; }, 600);
+      setTimeout(endApplying, 600);
     } else if (!syncBase) setBase();
     syncLabel("Sheet: synced");
   } catch (e) { syncLabel("Sheet: " + syncWhy(e)); }

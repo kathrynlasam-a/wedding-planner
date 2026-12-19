@@ -184,8 +184,11 @@ function readInvite() {
     if (r[0] !== '' && r[1] !== '') out[String(r[0])] = String(r[1]);
   });
   // The wedding date always follows the planner's Settings, so the two never disagree.
-  const planned = longDate(readSettings().date);
+  const st = readSettings();
+  const planned = longDate(st.date);
   if (planned) out.date = planned;
+  // The entourage comes from the planner's Entourage tab (names of the people in each role).
+  if (Array.isArray(st.entourage) && st.entourage.length) out.entourage = JSON.stringify(st.entourage);
   return out;
 }
 function saveRsvp(c) {
