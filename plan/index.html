@@ -803,7 +803,7 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
         </div>
         <div class="g-list" id="g-list"></div>
         <p class="empty" id="g-empty" hidden></p>
-        <p class="help">Count each family once and put everyone in it under People. Totals, and the guest count behind your cost estimates, use that number. Use the Search box above to find a name, group, or table.</p>
+        <p class="help">Count each family once and put everyone in it under People. Type a couple with “and”, like Ben and Baby Cruz, and they count as 2 in their group; any other extra seats count as plus ones. Totals, and the guest count behind your cost estimates, use the People number. Use the Search box above to find a name, group, or table.</p>
       </section>
       <section class="look" id="look-view" aria-labelledby="look-title" hidden>
         <div>
@@ -3296,12 +3296,14 @@ function renderGuests(){
   const gb = $("g-groups"); gb.replaceChildren();
   // each group counts the people named on the list; the extra seats are counted once, as plus ones, so the counts add up to everyone invited
   const chip = (label, n, key, title) => { const b = el("button", "g-gchip", label + " " + n); b.type = "button"; b.dataset.ggroup = key; b.setAttribute("aria-pressed", String(gUi.group === key)); if (title) b.title = title; gb.append(b); };
-  for (const grp of G_GROUPS){ const n = all.filter(g => g.group === grp).length; if (n) chip(grp, n, grp); }
-  const plus = total - all.length;
+  const named = g => namedCount(g.name, g.party);
+  let namedAll = 0;
+  for (const grp of G_GROUPS){ const n = all.filter(g => g.group === grp).reduce((s, g) => s + named(g), 0); namedAll += n; if (n) chip(grp, n, grp); }
+  const plus = total - namedAll;
   if (plus > 0) chip("Plus ones", plus, "plus", "The extra seats on invitations, for the people your guests bring");
   $("g-gfilter").value = gUi.group === "plus" ? "all" : gUi.group; $("g-sfilter").value = gUi.side; $("g-sort").value = gUi.sort;
   const q = ui.q.trim().toLowerCase();
-  const shown = all.filter(g => (gUi.filter === "all" || g.rsvp === gUi.filter) && (gUi.group === "all" || g.group === gUi.group || (gUi.group === "plus" && g.party > 1)) && (gUi.side === "all" || g.side === gUi.side) && (!q || (g.name + " " + g.group + " " + g.table + " " + g.meal + " " + g.notes + " " + G_SIDE_LABEL[g.side]).toLowerCase().includes(q)));
+  const shown = all.filter(g => (gUi.filter === "all" || g.rsvp === gUi.filter) && (gUi.group === "all" || g.group === gUi.group || (gUi.group === "plus" && g.party > namedCount(g.name, g.party))) && (gUi.side === "all" || g.side === gUi.side) && (!q || (g.name + " " + g.group + " " + g.table + " " + g.meal + " " + g.notes + " " + G_SIDE_LABEL[g.side]).toLowerCase().includes(q)));
   if (gUi.sort !== "name") shown.sort((a, b) => G_CMP[gUi.sort](a, b));
   const list = $("g-list"); list.replaceChildren(...shown.map(guestRow));
   list.hidden = shown.length === 0;
@@ -3320,12 +3322,15 @@ $("g-add").addEventListener("submit", e => {
   let msg = names.length === 1 ? "Guest added." : names.length + " guests added.";
   if (names.length > 40){ names = names.slice(0, 40); msg = "Added the first 40 names. Paste the rest in a second batch."; }
   const t = Date.now();
-  names.forEach((name, i) => writeGuest("g" + (t + i).toString(36) + Math.random().toString(36).slice(2, 6), {name:name.slice(0, 120), side, group, rsvp:"pending", party, table:"", meal:"", notes:"", sent:false, created:t + i}));
-  $("g-name").value = ""; $("g-bulk").value = ""; $("g-party").value = "1";
+  names.forEach((name, i) => writeGuest("g" + (t + i).toString(36) + Math.random().toString(36).slice(2, 6), {name:name.slice(0, 120), side, group, rsvp:"pending", party:gUi.bulk ? Math.max(party, namedCount(name, 20)) : party, table:"", meal:"", notes:"", sent:false, created:t + i}));
+  $("g-name").value = ""; $("g-bulk").value = ""; $("g-party").value = "1"; gPartyTouched = false;
   gUi.filter = "all"; if (ui.q){ ui.q = ""; $("q").value = ""; }
   toast(msg);
   if (!gUi.bulk) $("g-name").focus();
 });
+let gPartyTouched = false;
+$("g-party").addEventListener("input", () => { gPartyTouched = true; });
+$("g-name").addEventListener("input", () => { if (!gPartyTouched) $("g-party").value = String(namedCount($("g-name").value, 20)); });
 $("g-bulk-toggle").addEventListener("click", () => {
   gUi.bulk = !gUi.bulk;
   $("g-bulk-box").hidden = !gUi.bulk;
@@ -3371,7 +3376,7 @@ const R_TPL = [
   ["rl-bestman","Wedding party","Best man",1,""],
   ["rl-bridesmaids","Wedding party","Bridesmaids",4,"Aim for the same number as groomsmen so the aisle is even."],
   ["rl-groomsmen","Wedding party","Groomsmen",4,""],
-  ["rl-principal","Sponsors","Principal sponsors (ninong and ninang)",4,"Usually respected married couples. Add each person or couple as one guest."],
+  ["rl-principal","Sponsors","Principal sponsors (ninong and ninang)",8,"Usually respected married couples. Type a couple as one name, like Mr. and Mrs. Santos, and they count as 2."],
   ["rl-candle","Sponsors","Candle sponsors",2,"Two people. Ask whether open flames are allowed at your venue."],
   ["rl-veil","Sponsors","Veil sponsors",2,"Two people."],
   ["rl-cord","Sponsors","Cord sponsors",2,"Two people."],
@@ -3426,7 +3431,7 @@ function cleanRole(id, raw, gm){
     gids, members, legacy,
     declined: members.filter(m => m.rsvp === "no").length,
     pending: members.filter(m => m.rsvp === "pending").length,
-    filled: members.filter(m => m.rsvp !== "no").length + legacy.length,
+    filled: members.filter(m => m.rsvp !== "no").reduce((s, m) => s + namedCount(m.name, m.party), 0) + legacy.reduce((s, n) => s + namedCount(n, 20), 0),
     asked: raw.asked === true, contact: str(raw.contact, 200), flowers: str(raw.flowers, 120), notes: str(raw.notes, 1000), hidden: raw.hidden === true,
     order: tpl ? tpl.order : 1e6 + (typeof raw.created === "number" ? raw.created : 0),
   };
@@ -3481,12 +3486,19 @@ function deleteRole(id){
   });
 }
 // Find a guest by name, or add one to the guest list. Returns the guest id.
+// how many people a guest entry names: "Mr. and Mrs. Santos" or "Ben at Baby Cruz" is 2; a family entry counts everyone in it
+function namedCount(name, party){
+  const n = String(name || ""), p = Math.max(1, party || 1);
+  if (/\b(family|pamilya|household)\b/i.test(n)) return p;
+  const parts = n.split(/\s*(?:&|\+|,|\/|\band\b|\bat\b)\s*/i).map(x => x.trim()).filter(x => x && !/^(guests?|plus ones?|partner|date|\+1)$/i.test(x));
+  return Math.max(1, Math.min(p, parts.length || 1));
+}
 function findOrCreateGuest(name, group){
   const key = name.trim().toLowerCase();
   const hit = guestList().find(g => g.name.trim().toLowerCase() === key);
   if (hit) return {id:hit.id, created:false};
   const id = "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  writeGuest(id, {name:name.trim().slice(0, 120), side:"Both", group, rsvp:"pending", party:1, table:"", meal:"", notes:"", sent:false, created:Date.now()});
+  writeGuest(id, {name:name.trim().slice(0, 120), side:"Both", group, rsvp:"pending", party:namedCount(name, 20), table:"", meal:"", notes:"", sent:false, created:Date.now()});
   return {id, created:true};
 }
 function addPerson(roleId, raw){
