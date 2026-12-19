@@ -34,7 +34,8 @@ a{color:var(--accent)}
 /* gate */
 .gate-wrap{max-width:520px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) 16px 56px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:28px 22px;box-shadow:var(--shadow)}
-.crest{width:min(220px,62%);height:auto;margin:-6px auto 8px;border-radius:50%}
+picture{display:block}
+.crest{width:min(200px,58%);height:auto;margin:-4px auto 10px}
 .eyebrow{margin:0 0 10px;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);font-weight:600;text-align:center}
 h1.gate-h{margin:0;font-family:var(--display);font-style:italic;font-weight:500;font-size:clamp(38px,11vw,54px);line-height:1.1;text-align:center}
 .rule{display:flex;align-items:center;gap:10px;margin:18px auto;max-width:260px;color:var(--gold-line)}
@@ -59,7 +60,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
 .nav a{display:block;padding:6px 12px;border-radius:999px;font-size:14px;font-weight:500;color:var(--ink-2);text-decoration:none;white-space:nowrap}
 .nav a:hover{color:var(--ink);background:var(--accent-soft)}
 .hero{text-align:center;padding:48px 16px 40px;max-width:720px;margin:0 auto}
-.hero .crest{width:min(240px,64%)}
+.hero .crest{width:min(220px,60%)}
 .names{margin:6px 0 0;font-family:var(--script);font-weight:400;font-size:clamp(36px,12vw,96px);line-height:1.25;padding:.06em .12em 0;color:var(--ink);white-space:nowrap}
 .hero .date{margin:6px 0 0;font-family:var(--display);font-size:clamp(22px,5vw,28px)}
 .hero .time{margin:2px 0 0;color:var(--ink-2)}
@@ -194,7 +195,7 @@ footer .names{font-size:44px;color:var(--ink)}
 <body>
 <div class="gate-wrap" id="gate">
   <section class="card">
-    <img class="crest" src="monogram.png?v=4" width="220" height="220" alt="M and K monogram">
+    <picture><source srcset="monogram-dark.png?v=6" media="(prefers-color-scheme: dark)"><img class="crest" src="monogram-light.png?v=6" width="220" height="220" alt="M and K monogram"></picture>
     <p class="eyebrow">Wedding invitation</p>
     <h1 class="gate-h">You are invited</h1>
     <div class="rule" aria-hidden="true"><span></span><i>&#9825;</i><span></span></div>
@@ -212,7 +213,7 @@ footer .names{font-size:44px;color:var(--ink)}
   <nav class="nav" aria-label="Sections"><ul id="nav"></ul></nav>
 
   <header class="hero" id="top">
-    <img class="crest" src="crest.png?v=5" width="240" height="240" alt="M and K monogram">
+    <picture><source srcset="crest-dark.png?v=6" media="(prefers-color-scheme: dark)"><img class="crest" src="crest-light.png?v=6" width="240" height="240" alt="M and K monogram"></picture>
     <p class="eyebrow" id="i-headline"></p>
     <h1 class="names" id="i-names"></h1>
     <div class="rule" aria-hidden="true"><span></span><i>&#9825;</i><span></span></div>
