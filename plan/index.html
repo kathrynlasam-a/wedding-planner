@@ -3282,6 +3282,9 @@ function renderGuests(){
   stat("Declined", no, "no", "");
   stat("Bride’s side", heads(g => g.side === "Bride"), "", "");
   stat("Groom’s side", heads(g => g.side === "Groom"), "", "");
+  // people marked as both sides (for example sponsors added from the Entourage tab) get their own count, so the sides add up to the total
+  const bothSides = heads(g => g.side !== "Bride" && g.side !== "Groom");
+  if (bothSides) stat("Both sides", bothSides, "", "");
   const sync = $("g-sync"), expected = yes + wait;
   sync.replaceChildren();
   if (expected > 0 && expected <= 3000 && expected !== settings.guests){
