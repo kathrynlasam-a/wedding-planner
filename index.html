@@ -598,7 +598,10 @@ footer .names{font-size:44px;color:var(--ink)}
   const attEls = () => [...document.querySelectorAll('input[name="att"]')];
   const att = () => { const c = attEls().find(x => x.checked); return c ? c.value : ""; };
   const count = () => { const c = document.querySelector('input[name="cnt"]:checked'); return c ? +c.value : 1; };
-  function showWho(){ const one = count() < 2, l = document.querySelector('label[for="r-who"]'); $("r-who").hidden = l.hidden = one; }
+  // an invitation that already names everyone ("Ben and Baby Cruz", 2 seats) needs no names typed when all its seats are used
+  const namedOn = n => String(n || "").split(/\s*(?:&|\+|,|\/|\band\b|\bat\b)\s*/i).map(x => x.trim()).filter(Boolean).length;
+  const namesKnown = () => !legacy && !!guest && count() === guest.seats && namedOn(guest.name) === count();
+  function showWho(){ const skip = count() < 2 || namesKnown(), l = document.querySelector('label[for="r-who"]'); $("r-who").hidden = l.hidden = skip; }
   $("r-count").addEventListener("change", showWho);
   attEls().forEach(r => r.addEventListener("change", () => { $("yes-only").hidden = att() !== "yes"; }));
   function startReply(g){
@@ -641,11 +644,11 @@ footer .names{font-size:44px;color:var(--ink)}
     if (!guest){ $("rsvp").hidden = true; $("find").hidden = false; return; }
     if (!att()){ err.textContent = "Please choose whether you can come."; return; }
     if (!$("r-msg").value.trim()){ err.textContent = "Please write us a short message."; $("r-msg").focus(); return; }
-    if (att() === "yes" && count() > 1 && !$("r-who").value.trim()){ err.textContent = "Please write the names of everyone coming."; $("r-who").focus(); return; }
+    if (att() === "yes" && count() > 1 && !namesKnown() && !$("r-who").value.trim()){ err.textContent = "Please write the names of everyone coming."; $("r-who").focus(); return; }
     btn.disabled = true; btn.textContent = "Sending…";
     try {
       const j = await call({action:"rsvp", passphrase:pass, rsvp:{
-        id:guest.id, name:guest.name, attending:att(), guests:att() === "yes" ? count() : 0, who:count() < 2 ? ($("f-name").value.trim() || guest.name) : $("r-who").value, diet:$("r-diet").value, message:$("r-msg").value}});
+        id:guest.id, name:guest.name, attending:att(), guests:att() === "yes" ? count() : 0, who:count() < 2 ? ($("f-name").value.trim() || guest.name) : namesKnown() ? guest.name : $("r-who").value, diet:$("r-diet").value, message:$("r-msg").value}});
       const first = guest.name.split(/\s+/)[0];
       $("done-msg").textContent = (att() === "yes" ? "We can’t wait to celebrate with you, " : "We’ll miss you, ") + first + ". " + (j.status === "updated" ? "Your reply has been updated." : "Your reply has been received.");
       $("rsvp").hidden = true; $("done").hidden = false;
