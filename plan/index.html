@@ -3298,12 +3298,16 @@ function renderGuests(){
     // the entourage counts the people in it, not the plus ones they bring
     const inGrp = all.filter(g => g.group === grp), n = grp === "Entourage" ? inGrp.length : heads(g => g.group === grp); if (!n) continue;
     const b = el("button", "g-gchip", grp + " " + n); b.type = "button"; b.dataset.ggroup = grp; b.setAttribute("aria-pressed", String(gUi.group === grp));
-    if (grp === "Entourage"){ const extra = heads(g => g.group === grp) - n; if (extra > 0) b.title = n + " in the entourage, plus " + extra + (extra === 1 ? " guest" : " guests") + " they bring"; }
     gb.append(b);
+    // their plus ones get a count of their own, so the groups still add up to everyone invited
+    if (grp === "Entourage"){
+      const extra = heads(g => g.group === grp) - n;
+      if (extra > 0){ const p = el("button", "g-gchip", "Entourage plus ones " + extra); p.type = "button"; p.dataset.ggroup = "plus"; p.title = "Guests the entourage bring along"; p.setAttribute("aria-pressed", String(gUi.group === "plus")); gb.append(p); }
+    }
   }
-  $("g-gfilter").value = gUi.group; $("g-sfilter").value = gUi.side; $("g-sort").value = gUi.sort;
+  $("g-gfilter").value = gUi.group === "plus" ? "Entourage" : gUi.group; $("g-sfilter").value = gUi.side; $("g-sort").value = gUi.sort;
   const q = ui.q.trim().toLowerCase();
-  const shown = all.filter(g => (gUi.filter === "all" || g.rsvp === gUi.filter) && (gUi.group === "all" || g.group === gUi.group) && (gUi.side === "all" || g.side === gUi.side) && (!q || (g.name + " " + g.group + " " + g.table + " " + g.meal + " " + g.notes + " " + G_SIDE_LABEL[g.side]).toLowerCase().includes(q)));
+  const shown = all.filter(g => (gUi.filter === "all" || g.rsvp === gUi.filter) && (gUi.group === "all" || g.group === gUi.group || (gUi.group === "plus" && g.group === "Entourage" && g.party > 1)) && (gUi.side === "all" || g.side === gUi.side) && (!q || (g.name + " " + g.group + " " + g.table + " " + g.meal + " " + g.notes + " " + G_SIDE_LABEL[g.side]).toLowerCase().includes(q)));
   if (gUi.sort !== "name") shown.sort((a, b) => G_CMP[gUi.sort](a, b));
   const list = $("g-list"); list.replaceChildren(...shown.map(guestRow));
   list.hidden = shown.length === 0;
