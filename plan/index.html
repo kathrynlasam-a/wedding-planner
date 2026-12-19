@@ -3363,9 +3363,10 @@ $("g-list").addEventListener("change", e => {
 $("g-list").addEventListener("focusout", () => { if (gSkipped) setTimeout(renderAll, 0); });
 
 /* ---------- roles to fill ---------- */
-const R_GROUPS = ["Ceremony","Wedding party","Sponsors","Little ones","Helpers on the day","Reception"];
+const R_GROUPS = ["Ceremony","Wedding party","Sponsors","Secondary sponsors","Little ones","Helpers on the day","Reception"];
+const R_GROUP_LABEL = {"Sponsors":"Principal sponsors"};
 // Guest group used when a role holder is added to the guest list from a role.
-const R_GUEST_GROUP = {"Ceremony":"Church","Wedding party":"Entourage","Sponsors":"Sponsors","Little ones":"Entourage","Helpers on the day":"Entourage","Reception":"Friends"};
+const R_GUEST_GROUP = {"Ceremony":"Church","Wedding party":"Entourage","Sponsors":"Sponsors","Secondary sponsors":"Entourage","Little ones":"Entourage","Helpers on the day":"Entourage","Reception":"Friends"};
 // [id, section, title, people needed, hint]
 const R_TPL = [
   ["rl-pastor","Ceremony","Officiating pastor",1,"Confirm the date and any requirements before you pay a venue deposit."],
@@ -3377,9 +3378,9 @@ const R_TPL = [
   ["rl-bridesmaids","Wedding party","Bridesmaids",4,"Aim for the same number as groomsmen so the aisle is even."],
   ["rl-groomsmen","Wedding party","Groomsmen",4,""],
   ["rl-principal","Sponsors","Principal sponsors (ninong and ninang)",8,"Usually respected married couples. Type a couple as one name, like Mr. and Mrs. Santos, and they count as 2."],
-  ["rl-candle","Sponsors","Candle sponsors",2,"Two people. Ask whether open flames are allowed at your venue."],
-  ["rl-veil","Sponsors","Veil sponsors",2,"Two people."],
-  ["rl-cord","Sponsors","Cord sponsors",2,"Two people."],
+  ["rl-candle","Secondary sponsors","Candle sponsors",2,"Two people. Ask whether open flames are allowed at your venue."],
+  ["rl-veil","Secondary sponsors","Veil sponsors",2,"Two people."],
+  ["rl-cord","Secondary sponsors","Cord sponsors",2,"Two people."],
   ["rl-bible","Little ones","Bible bearer",1,"Have a backup in case a child gets shy on the day."],
   ["rl-ring","Little ones","Ring bearer",1,""],
   ["rl-coin","Little ones","Coin bearer (arrhae)",1,""],
@@ -3402,7 +3403,7 @@ function entourageList(){
   const names = r => r.hidden ? [] : r.members.filter(m => m.rsvp !== "no").map(m => m.name).concat(r.legacy).filter(Boolean);
   const out = [];
   for (const [id, title] of ENTOURAGE_SHOW){ const r = byId[id]; if (r && names(r).length) out.push([title, names(r)]); }
-  for (const r of roles) if (r.custom && ["Wedding party", "Sponsors", "Little ones"].includes(r.group) && names(r).length) out.push([r.title, names(r)]);
+  for (const r of roles) if (r.custom && ["Wedding party", "Sponsors", "Secondary sponsors", "Little ones"].includes(r.group) && names(r).length) out.push([r.title, names(r)]);
   return out;
 }
 function syncEntourage(){
@@ -3414,7 +3415,7 @@ let rState = {}, rExists = new Set(), rSkipped = false;
 const rRows = new Map(), rSecs = {};
 const rOverlay = {}, rDeleting = new Set();
 const rUi = {filter:"all", open:new Set(), confirm:"", showRemoved:false};
-for (const g of R_GROUPS){ const o = document.createElement("option"); o.value = g; o.textContent = g; $("r-group").append(o); }
+for (const g of R_GROUPS){ const o = document.createElement("option"); o.value = g; o.textContent = R_GROUP_LABEL[g] || g; $("r-group").append(o); }
 const guestMap = () => { const l = guestList(); return gmCache || (gmCache = Object.fromEntries(l.map(g => [g.id, g]))); };
 const lines = s => s.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
 function cleanRole(id, raw, gm){
@@ -3611,7 +3612,7 @@ function renderRoles(){
     if (!sc){
       const sec = el("section", "group r-group");
       const head = el("div", "group-head"), left = el("div"), right = el("div", "gh-right"), count = el("span", "gh-count"), list = el("div", "g-list");
-      left.append(el("h2", "gh-title", g)); right.append(count); head.append(left, right); sec.append(head, list);
+      left.append(el("h2", "gh-title", R_GROUP_LABEL[g] || g)); right.append(count); head.append(left, right); sec.append(head, list);
       wrap.append(sec); sc = rSecs[g] = {el:sec, count, list};
     }
     sc.el.hidden = shown.length === 0;
