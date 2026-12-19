@@ -2792,9 +2792,9 @@ function sceneSVG(L, P){
 
 /* everyone together: couple in front, wedding party beside them, sponsors and guests behind */
 // the guests' dress code: shades of green with ivory, champagne, beige and soft burgundy
-const GUEST_CODE = [["Sage green","#9FB496"],["Fern green","#5E8C61"],["Moss green","#566B3C"],["Forest green","#2F5740"],["Ivory","#F3ECD9"],["Champagne","#E6CFA6"],["Beige","#D2BFA6"],["Soft burgundy","#9E4B5B"]];
+const GUEST_CODE = [["Sage green","#9FB496"],["Fern green","#5E8C61"],["Moss green","#566B3C"],["Ivory","#F3ECD9"],["Champagne","#E6CFA6"],["Beige","#D2BFA6"],["Soft burgundy","#9E4B5B"]];
 function guestCols(L, P){
-  if (L.guestColor === "code") return ["#9FB496", "#E6CFA6", "#5E8C61", "#9E4B5B", "#F3ECD9", "#566B3C", "#D2BFA6", "#2F5740"];
+  if (L.guestColor === "code") return ["#9FB496", "#E6CFA6", "#5E8C61", "#9E4B5B", "#F3ECD9", "#566B3C", "#D2BFA6"];
   if (L.guestColor === "neutral") return ["#E8DCC8", "#CFC3B0", "#9A9188", "#E4D0AC", "#B9AFA2", "#D9CDBA"];
   if (L.guestColor === "any") return ["#7E9BB8", "#C98E95", "#D9C2A0", "#8E6A84", "#6E8B5B", "#B97A5B", "#25395E"];
   if (L.guestColor === "main") return [P.main, tint(P.main, .15), shade(P.main, .12)];
