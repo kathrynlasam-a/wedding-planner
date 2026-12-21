@@ -359,7 +359,7 @@ footer .names{font-size:44px;color:var(--ink)}
     <div class="card rsvp-card">
       <p class="seat-soon" id="seat-soon" hidden>Your table and seat will be posted here closer to the wedding day. Please check back then.</p>
       <div id="seat" class="seat-need" hidden>
-        <p class="seat-soon">Find your invitation in the RSVP above, and your table and seat will show here.</p>
+        <p class="seat-soon" id="seat-need-t">Find your invitation and accept in the RSVP above, and your table and seat will show here.</p>
         <a class="btn ghost block" href="#rsvp-sec" style="margin-top:14px">Go to RSVP</a>
       </div>
       <div id="seat-res" class="who-box seat-res" hidden aria-live="polite">
@@ -635,7 +635,7 @@ footer .names{font-size:44px;color:var(--ink)}
     const on = v => /^(yes|on|open|true)$/i.test(String(v || "").trim());
     // the section is always there; until the couple types yes in showSeats it only says seats come later
     seatsOpen = on(inv.showSeats);
-    $("seat-soon").hidden = seatsOpen; $("seat").hidden = !seatsOpen; $("seat-res").hidden = true;
+    seatView(null);
     $("share-sec").hidden = /^(no|off|false)$/i.test(String(inv.photoUploads || "").trim());
     $("share-text").textContent = inv.shareText || "Took pictures with us? We would love to see them. Send them here and they come straight to us.";
 
@@ -740,7 +740,7 @@ footer .names{font-size:44px;color:var(--ink)}
     try {
       const j = await call({action:"lookup", passphrase:pass, name});
       legacy = false; startReply(j.guest); store.set("inv-me", name);
-      if (seatsOpen) showSeat(j.guest);   // their seat follows whoever just found their invitation
+      seatView(j.guest);   // their seat follows whoever just found their invitation
     } catch (x) {
       // an older server without guest-list checks: reply without a seat limit
       if (/Please enter your name/.test(x.message)){ legacy = true; startReply({id:"", name, seats:20}); }
@@ -753,7 +753,21 @@ footer .names{font-size:44px;color:var(--ink)}
     if (!g || !g.id) return;
     legacy = false; startReply(g);
     $("f-name").value = "";
-    if (seatsOpen) showSeat(g);
+    seatView(g);
+  }
+  // The seat section: only for guests who accepted. Declined: the section and its menu link go away.
+  function seatView(g){
+    const rp = g && g.reply, sec = $("seat-sec"), link = document.querySelector('#nav a[href="#seat-sec"]');
+    const gone = !!(rp && rp.attending === "no");
+    sec.hidden = gone; if (link) link.parentElement.hidden = gone;
+    if (gone) return;
+    $("seat-soon").hidden = seatsOpen; $("seat").hidden = true; $("seat-res").hidden = true;
+    if (!seatsOpen) return;
+    if (rp && rp.attending === "yes") showSeat(g);
+    else {
+      $("seat-need-t").textContent = g ? "Accept in the RSVP above, and your table and seat will show here." : "Find your invitation and accept in the RSVP above, and your table and seat will show here.";
+      $("seat").hidden = false;
+    }
   }
   /* ---- find your seat ---- */
   function tLabel(t){ return /^\d+$/.test(t) ? "Table " + t : t; }
@@ -824,7 +838,7 @@ footer .names{font-size:44px;color:var(--ink)}
 
   // back to the name search, for another invitation
   function searchAgain(forget){ if (forget === true) store.del("inv-me"); guest = null;
-    if (seatsOpen){ $("seat-res").hidden = true; $("seat").hidden = false; } $("rsvp").hidden = true; $("done").hidden = true; $("find").hidden = false; $("f-err").textContent = ""; $("f-name").value = ""; $("f-name").focus(); }
+    seatView(null); $("rsvp").hidden = true; $("done").hidden = true; $("find").hidden = false; $("f-err").textContent = ""; $("f-name").value = ""; $("f-name").focus(); }
   $("not-me").addEventListener("click", () => searchAgain(true));
 
   $("rsvp").addEventListener("submit", async e => {
@@ -844,7 +858,11 @@ footer .names{font-size:44px;color:var(--ink)}
       $("done-msg").textContent = (att() === "yes" ? "We can’t wait to celebrate with you, " : "We’ll miss you, ") + first + ". " + (j.status === "updated" ? "Your reply has been updated." : "Your reply has been received.");
       $("rsvp").hidden = true; $("done").hidden = false;
       // if they change it again, start from this reply
-      if (!legacy){ guest.reply = {attending:att(), guests:att() === "yes" ? count() : 0, date:new Date().toISOString().slice(0, 10)}; showReplied(guest.reply); $("r-msg").placeholder = "Leave blank to keep the message you sent before"; }
+      if (!legacy){
+        guest.reply = {attending:att(), guests:att() === "yes" ? count() : 0, date:new Date().toISOString().slice(0, 10)}; showReplied(guest.reply); $("r-msg").placeholder = "Leave blank to keep the message you sent before";
+        if (j.table !== undefined){ guest.table = j.table || ""; guest.seat = j.seat || 0; }
+        seatView(guest);
+      }
     } catch (x) {
       if (/find your invitation/i.test(x.message)){ $("rsvp").hidden = true; $("find").hidden = false; $("f-err").textContent = x.message; }
       else err.textContent = x.message;

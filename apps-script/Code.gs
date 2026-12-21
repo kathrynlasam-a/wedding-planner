@@ -243,10 +243,12 @@ function guestByCode(code) {
   }
   return null;
 }
-// What a guest sees about their own invitation; the table only once the couple types yes in the Invite tab's showSeats row.
+// What a guest sees about their own invitation. Their table and seat only show once the couple types yes
+// in the Invite tab's showSeats row, and only to guests who have accepted.
+function seatsOpen(inv) { return /^(yes|on|open|true)$/i.test(String((inv || inviteCached()).showSeats || '').trim()); }
 function guestInfo(f, inv) {
-  const open = /^(yes|on|open|true)$/i.test(String((inv || inviteCached()).showSeats || '').trim());
-  return {id: f.id, name: f.name, seats: f.seats, table: open ? f.table : '', seat: open && f.table ? f.seat || 0 : 0, reply: findReply(f)};
+  const show = seatsOpen(inv) && f.rsvp === 'yes';
+  return {id: f.id, name: f.name, seats: f.seats, table: show ? f.table : '', seat: show && f.table ? f.seat || 0 : 0, reply: findReply(f)};
 }
 function guestAction(req) {
   const me = req.code ? guestByCode(req.code) : null;
@@ -274,7 +276,9 @@ function guestAction(req) {
     if (!c.attending) return out({ok: false, error: 'Please choose whether you can come.'});
     const status = saveRsvp(c);
     markGuest(String(req.rsvp.id), c.attending === 'Yes' ? 'yes' : 'no');
-    return out({ok: true, status: status, seats: seats});
+    // once they accept, they can see their table and seat straight away
+    const show = c.attending === 'Yes' && seatsOpen();
+    return out({ok: true, status: status, seats: seats, table: show ? clip(g.table, 40) : '', seat: show && g.table ? parseInt(g.seat, 10) || 0 : 0});
   } finally { lock.releaseLock(); }
 }
 
