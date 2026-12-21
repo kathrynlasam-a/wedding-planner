@@ -161,6 +161,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
 .linkbtn{margin-top:6px;border:0;background:none;color:var(--accent);font:inherit;font-size:13px;font-weight:600;text-decoration:underline;cursor:pointer;padding:2px}
 .seg.nums{grid-template-columns:repeat(auto-fill,minmax(56px,1fr))}
 .thanks{text-align:center}
+.who-replied{margin:10px auto 0;padding:8px 12px;max-width:420px;border-radius:10px;background:var(--surface);font-size:14px;color:var(--ink-2)}
 .seat-table{margin:10px 0 4px;font-family:var(--display);font-size:clamp(34px,10vw,48px);line-height:1.1;color:var(--accent)}
 .share-text{margin:0 0 4px;text-align:center;color:var(--ink-2)}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
@@ -318,6 +319,7 @@ footer .names{font-size:44px;color:var(--ink)}
           <p class="small" style="margin:0">Invitation for</p>
           <p class="who-name" id="who-name"></p>
           <p class="who-seats" id="who-seats"></p>
+          <p class="who-replied" id="who-replied" hidden></p>
           <button type="button" class="linkbtn" id="not-me">Not you? Search again</button>
         </div>
         <label id="r-att-l" style="margin-bottom:8px">Can you come?</label>
@@ -663,11 +665,17 @@ footer .names{font-size:44px;color:var(--ink)}
     const skip = count() < 2 || namesKnown(), l = document.querySelector('label[for="r-who"]'), extra = plusOnes();
     $("r-who").hidden = l.hidden = skip;
     l.textContent = extra === 1 ? "Your plus one’s name" : extra > 1 ? "Names of the " + extra + " guests you’re bringing" : "Names of everyone coming, including you";
-    $("r-who").placeholder = extra === 1 ? "First and last name" : "One name per line, so we can prepare your seats";
+    const keep = guest && guest.reply && guest.reply.attending === "yes" && count() <= (guest.reply.guests || 0);
+    $("r-who").placeholder = keep ? "Leave blank to keep the names you sent before" : extra === 1 ? "First and last name" : "One name per line, so we can prepare your seats";
     $("r-who").rows = extra === 1 ? 1 : 3;
   }
   $("r-count").addEventListener("change", showWho);
   attEls().forEach(r => r.addEventListener("change", () => { $("yes-only").hidden = att() !== "yes"; }));
+  function showReplied(rp){
+    const rb = $("who-replied"); rb.hidden = !rp; if (!rp) return;
+    const when = rp.date ? " on " + new Date(rp.date + "T12:00:00").toLocaleDateString("en-US", {month:"long", day:"numeric"}) : "";
+    rb.textContent = "You already replied" + when + ": " + (rp.attending === "yes" ? "attending" + (rp.guests ? ", " + (rp.guests === 1 ? "1 seat" : rp.guests + " seats") : "") : "not attending") + ". You can change your reply below.";
+  }
   function startReply(g){
     if (!guest || guest.id !== g.id || legacy){
       attEls().forEach(r => { r.checked = false; }); $("yes-only").hidden = true;
@@ -683,6 +691,16 @@ footer .names{font-size:44px;color:var(--ink)}
     for (let i = 1; i <= n; i++){ const l = el("label"), r = el("input"); r.type = "radio"; r.name = "cnt"; r.value = i; if (i === n) r.checked = true; l.append(r, document.createTextNode(String(i))); box.append(l); }
     $("r-count-l").textContent = legacy ? "How many people in your group, including you?" : "How many of your " + n + " seats will you use?";
     $("count-box").hidden = n < 2;
+    // an earlier reply: say so, and start from it
+    const rp = !legacy && g.reply;
+    showReplied(rp);
+    if (rp){
+      const a = attEls().find(r => r.value === rp.attending); if (a) a.checked = true;
+      $("yes-only").hidden = rp.attending !== "yes";
+      const c = document.querySelector('input[name="cnt"][value="' + Math.min(rp.guests || n, n) + '"]'); if (rp.guests && c) c.checked = true;
+    }
+    $("r-msg").placeholder = rp ? "Leave blank to keep the message you sent before" : "Your wishes, a memory, or a few words for us";
+    $("r-btn").textContent = rp ? "Update my RSVP" : "Send RSVP";
     // names are only asked for when more than one seat is used
     showWho();
     $("find").hidden = true; $("rsvp").hidden = false; $("done").hidden = true;
@@ -782,20 +800,24 @@ footer .names{font-size:44px;color:var(--ink)}
     const err = $("r-err"), btn = $("r-btn"); err.textContent = "";
     if (!guest){ $("rsvp").hidden = true; $("find").hidden = false; return; }
     if (!att()){ err.textContent = "Please choose whether you can come."; return; }
-    if (!$("r-msg").value.trim()){ err.textContent = "Please write us a short message."; $("r-msg").focus(); return; }
-    if (att() === "yes" && count() > 1 && !namesKnown() && !$("r-who").value.trim()){ const x = plusOnes(); err.textContent = x === 1 ? "Please write your plus one’s name." : x > 1 ? "Please write the names of the guests you’re bringing." : "Please write the names of everyone coming, including you."; $("r-who").focus(); return; }
+    const was = guest.reply;
+    if (!was && !$("r-msg").value.trim()){ err.textContent = "Please write us a short message."; $("r-msg").focus(); return; }
+    const keepNames = was && was.attending === "yes" && count() <= (was.guests || 0);
+    if (att() === "yes" && count() > 1 && !namesKnown() && !keepNames && !$("r-who").value.trim()){ const x = plusOnes(); err.textContent = x === 1 ? "Please write your plus one’s name." : x > 1 ? "Please write the names of the guests you’re bringing." : "Please write the names of everyone coming, including you."; $("r-who").focus(); return; }
     btn.disabled = true; btn.textContent = "Sending…";
     try {
       const j = await call({action:"rsvp", passphrase:pass, rsvp:{
-        id:guest.id, name:guest.name, attending:att(), guests:att() === "yes" ? count() : 0, who:count() < 2 ? ($("f-name").value.trim() || guest.name) : namesKnown() ? guest.name : plusOnes() ? guest.name + "\n" + $("r-who").value.trim() : $("r-who").value, diet:$("r-diet").value, message:$("r-msg").value}});
+        id:guest.id, name:guest.name, attending:att(), guests:att() === "yes" ? count() : 0, who:count() < 2 ? ($("f-name").value.trim() || guest.name) : namesKnown() ? guest.name : plusOnes() ? ($("r-who").value.trim() ? guest.name + "\n" + $("r-who").value.trim() : "") : $("r-who").value, diet:$("r-diet").value, message:$("r-msg").value}});
       const first = guest.name.split(/\s+/)[0];
       $("done-msg").textContent = (att() === "yes" ? "We can’t wait to celebrate with you, " : "We’ll miss you, ") + first + ". " + (j.status === "updated" ? "Your reply has been updated." : "Your reply has been received.");
       $("rsvp").hidden = true; $("done").hidden = false;
+      // if they change it again, start from this reply
+      if (!legacy){ guest.reply = {attending:att(), guests:att() === "yes" ? count() : 0, date:new Date().toISOString().slice(0, 10)}; showReplied(guest.reply); $("r-msg").placeholder = "Leave blank to keep the message you sent before"; }
     } catch (x) {
       if (/find your invitation/i.test(x.message)){ $("rsvp").hidden = true; $("find").hidden = false; $("f-err").textContent = x.message; }
       else err.textContent = x.message;
     }
-    btn.disabled = false; btn.textContent = "Send RSVP";
+    btn.disabled = false; btn.textContent = guest && guest.reply ? "Update my RSVP" : "Send RSVP";
   });
   $("edit-btn").addEventListener("click", () => { $("done").hidden = true; $("rsvp").hidden = false; });
   $("other-btn").addEventListener("click", searchAgain);

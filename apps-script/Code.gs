@@ -208,6 +208,13 @@ function saveRsvp(c) {
     }
   }
   if (!target) target = last + 1;
+  // changing a reply: names, dietary needs and the message they left blank keep what they sent before
+  if (target <= last) {
+    const prev = sh.getRange(target, 1, 1, row.length).getValues()[0];
+    if (!row[4] && c.attending === 'Yes') row[4] = String(prev[4] || '');
+    if (!row[5] && c.attending === 'Yes') row[5] = String(prev[5] || '');
+    if (!row[6]) row[6] = String(prev[6] || '');
+  }
   const r = sh.getRange(target, 1, 1, row.length);
   r.setNumberFormat('@');
   r.setValues([row]);
@@ -225,7 +232,7 @@ function guestAction(req) {
       if (f.error) return out({ok: false, error: f.error, code: f.code});
       // the table only shows once the couple types yes in the Invite tab's showSeats row
       const open = /^(yes|on|open|true)$/i.test(String(readInvite().showSeats || '').trim());
-      return out({ok: true, guest: {id: f.id, name: f.name, seats: f.seats, table: open ? f.table : ''}});
+      return out({ok: true, guest: {id: f.id, name: f.name, seats: f.seats, table: open ? f.table : '', reply: findReply(f)}});
     }
     // An RSVP must name an invitation from the guest list, and can't use more seats than it has.
     const docs = readTable(TABS.guests), g = docs[String((req.rsvp || {}).id || '')];
@@ -256,7 +263,7 @@ function findGuest(typed) {
   Object.keys(docs).forEach(id => {
     const g = docs[id]; if (!g || !g.name) return;
     const have = nameWords(g.name);
-    if (want.every(w => have.indexOf(w) >= 0)) hits.push({id: id, name: String(g.name), seats: guestSeats(g), table: clip(g.table, 40)});
+    if (want.every(w => have.indexOf(w) >= 0)) hits.push({id: id, name: String(g.name), seats: guestSeats(g), table: clip(g.table, 40), rsvp: String(g.rsvp || '')});
   });
   if (hits.length === 1) return hits[0];
   if (hits.length > 1) {
@@ -265,6 +272,22 @@ function findGuest(typed) {
     return {error: 'More than one invitation matches that name. Please type your full name as it appears on your invitation.', code: 'many'};
   }
   return {error: 'We couldn\u2019t find that name on our guest list. Please type it as it appears on your invitation, or message us.', code: 'notfound'};
+}
+// A guest's earlier reply, so the invitation can show it: only whether they're coming, how many, and when.
+// Their names, dietary needs and message are never sent back.
+function findReply(g) {
+  const sh = ss().getSheetByName('RSVPs');
+  if (sh && sh.getLastRow() > 1) {
+    const v = sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues(), name = String(g.name).trim().toLowerCase();
+    for (let i = v.length - 1; i >= 0; i--) {
+      if (String(v[i][1]).trim().toLowerCase() !== name) continue;
+      const yes = String(v[i][2]) === 'Yes';
+      return {attending: yes ? 'yes' : 'no', guests: yes ? (parseInt(v[i][3], 10) || 1) : 0, date: String(v[i][0]).slice(0, 10)};
+    }
+  }
+  // marked in the planner without an RSVP from the invitation
+  if (g.rsvp === 'yes' || g.rsvp === 'no') return {attending: g.rsvp, guests: 0, date: ''};
+  return null;
 }
 // Photos from guests go into one Drive folder that only the couple can see.
 function photoFolder() {
