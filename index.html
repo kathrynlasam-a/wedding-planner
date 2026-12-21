@@ -743,6 +743,7 @@ footer .names{font-size:44px;color:var(--ink)}
     try {
       const j = await call({action:"lookup", passphrase:pass, name});
       legacy = false; startReply(j.guest); store.set("inv-me", name);
+      if (seatsOpen) showSeat(j.guest);   // their seat follows whoever just found their invitation
     } catch (x) {
       // an older server without guest-list checks: reply without a seat limit
       if (/Please enter your name/.test(x.message)){ legacy = true; startReply({id:"", name, seats:20}); }
