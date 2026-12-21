@@ -392,7 +392,9 @@ function setupEmails() {
   ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'dailyMail') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('dailyMail').timeBased().everyDays(1).atHour(9).inTimezone('Asia/Manila').create();
   const me = Session.getEffectiveUser().getEmail();
-  const sample = {id: 'sample', name: 'Sample Guest', party: 2, table: '3', seat: 4, code: '', email: me};
+  // the sample uses a real guest's personal link, so its button opens a real invitation
+  const docs = readTable(TABS.guests), withCode = Object.keys(docs).map(k => docs[k]).find(x => x && x.code);
+  const sample = {id: 'sample', name: 'Sample Guest', party: 2, table: '3', seat: 4, code: withCode ? String(withCode.code) : '', email: me};
   mailDetails(sample, {attending: 'Yes', guests: 2, who: 'Sample Guest\nPlus One'}, true);
   Logger.log('Daily emails are on. A sample was sent to ' + me + '. Emails left today: ' + MailApp.getRemainingDailyQuota());
 }
@@ -437,6 +439,7 @@ function mailHtml(g, inv, title, intro, parts) {
     '<h1 style="margin:10px 0 14px;text-align:center;font-weight:normal;font-style:italic;font-size:28px;color:#2f5740">' + esc(title) + '</h1>' +
     '<div style="font:15px/1.6 Arial,sans-serif;color:#17251d">' + intro + details + (parts.extra || '') + '</div>' +
     '<p style="text-align:center;margin:24px 0 6px"><a href="' + esc(link) + '" style="display:inline-block;background:#2f5740;color:#ffffff;text-decoration:none;padding:12px 26px;border-radius:999px;font:600 15px Arial,sans-serif">Open your invitation</a></p>' +
+    (g.code ? '<p style="text-align:center;font:13px Arial,sans-serif;color:#6b7a70;margin:8px 0 0">Your personal link: <a href="' + esc(link) + '" style="color:#2f5740">' + esc(link.replace(/^https?:\/\//, '')) + '</a></p>' : '') +
     (inv.contact ? '<p style="text-align:center;font:13px Arial,sans-serif;color:#6b7a70;margin:14px 0 0">Questions? ' + esc(inv.contact) + '</p>' : '') +
     '</div></div>';
 }
@@ -454,7 +457,7 @@ function mailDetails(g, c, sample) {
   const reply = {guests: c.guests, with: String(c.who || '').split(/\n+/).map(x => x.trim()).filter(x => x && nameWords(x).join(' ') !== nameWords(g.name).join(' '))};
   const showSeat = /^(yes|on|true)$/i.test(String(inv.seatingFinal || '').trim());
   const intro = '<p style="margin:0 0 10px">Dear ' + esc(first) + ',</p><p style="margin:0 0 10px">Thank you for saying yes! We have ' + (c.guests === 1 ? '1 seat' : esc(c.guests) + ' seats') + ' ready for you. Here are the details for the day.</p>';
-  const extra = '<p style="margin:16px 0 0">' + (showSeat ? '' : 'We\u2019ll email you your table and seat once our seating is final. ') + 'We\u2019ll also send a reminder a month and a week before the wedding.</p>';
+  const extra = showSeat ? '' : '<p style="margin:16px 0 0">We\u2019ll email you your table and seat once our seating is final.</p>';
   if (sendMail(to, (sample ? '[Sample] ' : '') + 'See you at our wedding, ' + first + '!', mailHtml(g, inv, 'You\u2019re coming!', intro, {seat: showSeat ? seatLines(g, reply) : [], extra: extra})) && !sample)
     mailMark(g.id, {details: to});
 }
