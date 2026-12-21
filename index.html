@@ -349,7 +349,6 @@ footer .names{font-size:44px;color:var(--ink)}
         <h3>Thank you</h3>
         <p id="done-msg"></p>
         <button class="btn ghost block" type="button" id="edit-btn">Change my reply</button>
-        <button type="button" class="linkbtn" id="other-btn" style="margin-top:12px">Reply for someone else</button>
       </div>
     </div>
   </section>
@@ -885,7 +884,6 @@ footer .names{font-size:44px;color:var(--ink)}
     btn.disabled = false; btn.textContent = guest && guest.reply ? "Update my RSVP" : "Send RSVP";
   });
   $("edit-btn").addEventListener("click", () => { $("done").hidden = true; $("rsvp").hidden = false; });
-  $("other-btn").addEventListener("click", searchAgain);
 })();
 </script>
 </body>
