@@ -497,6 +497,10 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
 .g-row.rs-no .g-name{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--check-border)}
 .g-details{padding:0 14px 16px;display:flex;flex-direction:column;gap:12px}
 .g-details textarea{min-height:60px}
+.g-link{display:flex;flex-direction:column;gap:6px;margin:4px 0 12px}
+.g-link-l{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2)}
+.g-link input{width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.g-link-b{display:flex;gap:16px}
 .g-del{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:13px;color:var(--ink-2)}
 .roles{display:flex;flex-direction:column;gap:18px}
 .r-add{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) 90px auto;gap:12px;align-items:end;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
@@ -532,6 +536,8 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
 @media (max-width:760px){.g-add{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.g-add .g-name-f{grid-column:1 / -1}.g-add .add-actions{grid-column:1 / -1}}
 .r-add.t-add{grid-template-columns:minmax(0,2fr) 120px auto}
 @media (max-width:760px){.r-add.t-add{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.r-add.t-add .t-first,.r-add.t-add .add-actions{grid-column:1 / -1}.r-add.t-add .add-actions{flex-wrap:wrap}}
+.t-ctl{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.t-seat{max-width:120px}
 .t-sel{background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:6px 10px;font-size:13px;max-width:190px;min-width:0}
 .t-row .g-body{cursor:default}
 .t-dots{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 10px}
@@ -721,7 +727,7 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
           <div class="add-actions"><button type="submit" class="btn btn-primary">Add table</button><button type="button" class="btn" id="t-auto">Auto-seat guests</button></div>
         </form>
         <div class="r-sections" id="t-list"></div>
-        <p class="help">Each invitation sits together at one table, and a family or party takes as many seats as its People number. Pick a table for each guest under Not seated yet, or tap Seat everyone left to fill tables in order by side and group, keeping each party together. Move anyone with the menu on their row. People who declined don’t take a seat. The table also shows on the guest’s row in Guests, and Export has the seat plan as a CSV.</p>
+        <p class="help">Each invitation sits together at one table, and a family or party takes as many seats as its People number. Pick a table for each guest under Not seated yet, or tap Seat everyone left to fill tables in order by side and group, keeping each party together. Move anyone with the menu on their row. People who declined don’t take a seat. The table also shows on the guest’s row in Guests, and Export has the seat plan as a CSV. Everyone gets numbered seats too: a party sits side by side, seat 1 is at the top of each table and the numbers go clockwise. Change a seat number with the Seat menu next to each guest.</p>
       </section>
       <section class="roles" id="dayof-view" aria-labelledby="dayof-title" hidden>
         <div>
@@ -1378,7 +1384,7 @@ let raf = 0;
 function renderAll(){ gVer++; if (raf) return; raf = requestAnimationFrame(() => { raf = 0; doRender(); }); }
 function doRender(){
   { const t = ((settings.names || "").trim() ? settings.names.trim() + " · " : "") + "Wedding planner"; if (document.title !== t) document.title = t; }
-  if (!applying) syncEntourage();
+  if (!applying){ syncEntourage(); ensureGuestCodes(); assignSeats(); }
   if (mode === "local") persistLocal();
   if (raf){ cancelAnimationFrame(raf); raf = 0; }
   const wi = wedInfo();
@@ -3175,7 +3181,61 @@ function cleanGuest(g){
     party: Number.isInteger(g.party) && g.party >= 1 && g.party <= 20 ? g.party : 1,
     table: str(g.table, 40), meal: str(g.meal, 80), notes: str(g.notes, 1000),
     sent: g.sent === true, created: typeof g.created === "number" ? g.created : 0,
+    code: typeof g.code === "string" && /^[a-z0-9-]{6,40}$/.test(g.code) ? g.code : "",
+    seat: Number.isInteger(g.seat) && g.seat >= 1 && g.seat <= 99 ? g.seat : 0,
   };
+}
+// "Seat 4" or "Seats 4–5": a party sits side by side, starting at its seat number
+function seatLabel(g){ return g.seat ? (g.party > 1 ? "Seats " + g.seat + "–" + (g.seat + g.party - 1) : "Seat " + g.seat) : ""; }
+// Personal invitation links: the guest's first name and a random part nobody can guess, like kirei-7k2qhx
+const CODE_CHARS = "23456789abcdefghjkmnpqrstuvwxyz";
+function newGuestCode(name){
+  const skip = new Set(["mr","mrs","ms","miss","dr","sir","maam","and","at","the","of","family","fam","tito","tita","lolo","lola","pastor","ptr","ps","kuya","ate","jr","sr"]);
+  const first = (String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/[a-z0-9]+/g) || []).find(w => !skip.has(w));
+  const r = crypto.getRandomValues(new Uint8Array(6));
+  return (first ? first.slice(0, 12) + "-" : "") + [...r].map(b => CODE_CHARS[b % CODE_CHARS.length]).join("");
+}
+function inviteBase(){ try { return new URL("../", location.href).href; } catch (e) { return ""; } }
+function guestLink(g){ return g.code ? inviteBase() + "#" + g.code : ""; }
+// Numbered seats: everyone at a table gets seats in a row, starting from their seat number. A seat someone
+// picked stays put; anyone who no longer fits moves to the first free seats. Seat 1 is at the top of the table, going clockwise.
+let seatPin = "";
+function assignSeats(){
+  if (mode !== "local") return;
+  const cap = settings.seats, want = {};
+  for (const t of seatModel().list){
+    const gs = t.guests.filter(g => g.rsvp !== "no");
+    const taken = [], fits = (s, k) => { for (let i = s; i < s + k; i++) if (taken[i]) return false; return true; }, take = (s, k) => { for (let i = s; i < s + k; i++) taken[i] = true; };
+    const order = gs.slice().sort((a, b) => (b.id === seatPin) - (a.id === seatPin) || (a.seat || 999) - (b.seat || 999) || a.created - b.created);
+    const later = [];
+    for (const g of order){
+      if (g.seat >= 1 && g.seat + g.party - 1 <= cap && fits(g.seat, g.party)){ take(g.seat, g.party); want[g.id] = g.seat; }
+      else later.push(g);
+    }
+    for (const g of later){
+      let s = 0;
+      for (let i = 1; i + g.party - 1 <= cap; i++) if (fits(i, g.party)){ s = i; break; }
+      if (!s){ s = taken.length || 1; while (!fits(s, g.party)) s++; }   // a full table: seats past its size, so nobody is left without a number
+      take(s, g.party); want[g.id] = s;
+    }
+  }
+  let n = 0;
+  for (const g of guestList()){
+    const w = want[g.id] || 0;
+    if ((gState[g.id] && (gState[g.id].seat || 0)) !== w && gState[g.id]){ gState[g.id] = {...gState[g.id], seat:w}; if (!w) delete gState[g.id].seat; n++; }
+  }
+  if (n) gVer++;
+}
+// every guest gets a code once; it never changes, so links already sent keep working
+function ensureGuestCodes(){
+  if (mode !== "local") return;
+  let n = 0;
+  for (const id of Object.keys(gState)){
+    const g = gState[id]; if (!g || typeof g !== "object") continue;
+    if (typeof g.code === "string" && /^[a-z0-9-]{6,40}$/.test(g.code)) continue;
+    gState[id] = {...g, code:newGuestCode(g.name)}; n++;
+  }
+  if (n) gVer++;
 }
 const G_COLL = new Intl.Collator("en", {sensitivity:"base"});
 let gCache = null, gCacheVer = -1, gmCache = null;
@@ -3234,7 +3294,7 @@ function guestRow(g){
   const main = el("div", "g-main");
   const body = el("button", "g-body"); body.type = "button"; body.dataset.gtoggle = g.id; body.setAttribute("aria-expanded", String(open));
   body.append(el("span", "g-name", g.name || "Unnamed guest"));
-  const meta = [G_SIDE_LABEL[g.side], g.group, g.party > 1 ? "Party of " + g.party : "", g.table ? "Table " + g.table : "", g.sent ? "Invitation sent" : "", gRoleMap[g.id] ? "Role: " + gRoleMap[g.id].join(", ") : ""].filter(Boolean).join(" · ");
+  const meta = [G_SIDE_LABEL[g.side], g.group, g.party > 1 ? "Party of " + g.party : "", g.table ? "Table " + g.table + (g.seat ? ", " + seatLabel(g).toLowerCase() : "") : "", g.sent ? "Invitation sent" : "", gRoleMap[g.id] ? "Role: " + gRoleMap[g.id].join(", ") : ""].filter(Boolean).join(" · ");
   body.append(el("span", "g-meta", meta));
   const sel = gOpts(document.createElement("select"), G_RSVP);
   sel.className = "g-rsvp"; sel.id = "g-" + g.id + "-rsvp"; sel.dataset.gid = g.id; sel.dataset.gf = "rsvp"; sel.value = g.rsvp;
@@ -3260,7 +3320,21 @@ function guestDetails(g){
     const yes = linkBtn("Yes, delete", "danger", () => deleteGuest(g.id)), no = linkBtn("Keep", "", () => { gUi.confirm = ""; renderAll(); });
     del.append(document.createTextNode("Delete this guest?"), yes, no);
   } else del.append(linkBtn("Delete guest", "danger", () => { gUi.confirm = g.id; renderAll(); }));
-  d.append(grid, field("notes", "Notes", notes), chk, del);
+  // their own invitation link: opens straight to their RSVP and seat, no passphrase or name needed
+  const lk = el("div", "g-link"), url = guestLink(g);
+  if (url){
+    lk.append(el("span", "g-link-l", "Personal invitation link"));
+    const box = document.createElement("input"); box.type = "text"; box.readOnly = true; box.value = url; box.setAttribute("aria-label", "Personal invitation link for " + (g.name || "guest"));
+    box.addEventListener("focus", () => box.select());
+    const acts = el("div", "g-link-b");
+    acts.append(linkBtn("Copy link", "", () => {
+      const done = () => toast("Link for " + (g.name || "this guest") + " copied.");
+      try { navigator.clipboard.writeText(url).then(done, () => { box.focus(); box.select(); toast("Select the link and copy it."); }); } catch (e) { box.focus(); box.select(); }
+    }));
+    if (navigator.share) acts.append(linkBtn("Share", "", () => { navigator.share({title:(settings.names || "Our wedding") + " · Invitation", url}).catch(() => {}); }));
+    lk.append(box, acts);
+  }
+  d.append(grid, field("notes", "Notes", notes), lk, chk, del);
   return d;
 }
 function renderGuests(){
@@ -3959,8 +4033,8 @@ const exRsvp = k => (G_RSVP.find(x => x[0] === k) || ["", ""])[1];
 function exGuests(){
   const rm = {};
   for (const r of roleList()) if (!r.hidden) for (const m of r.members) (rm[m.id] = rm[m.id] || []).push(r.title);
-  return [["Name","Side","Group","People","RSVP","Table","Meal or dietary needs","Notes","Invitation sent","Role"],
-    ...guestList().map(g => [g.name, G_SIDE_LABEL[g.side], g.group, g.party, exRsvp(g.rsvp), g.table, g.meal, g.notes, g.sent ? "Yes" : "No", (rm[g.id] || []).join("; ")])];
+  return [["Name","Side","Group","People","RSVP","Table","Meal or dietary needs","Notes","Invitation sent","Role","Personal invitation link"],
+    ...guestList().map(g => [g.name, G_SIDE_LABEL[g.side], g.group, g.party, exRsvp(g.rsvp), g.table, g.meal, g.notes, g.sent ? "Yes" : "No", (rm[g.id] || []).join("; "), guestLink(g)])];
 }
 function exRoles(){
   return [["Section","Role","People needed","Filled","Who","Waiting for a yes","Notes","Removed from list"],
@@ -4135,7 +4209,19 @@ function tRow(g, m, cur){
   if (cur) opt("__none", "Not seated");
   for (const t of m.list){ if (cur && t.key === cur.key) continue; const free = m.seats - t.used; opt(t.name, tLabel(t.name) + " · " + (free > 0 ? free + " free" : "full")); }
   opt("__new", "New table");
-  main.append(body, sel); row.append(main); return row;
+  const ctl = el("div", "t-ctl");
+  // which seats at this table: any start where the whole party fits
+  if (cur && g.rsvp !== "no" && g.seat){
+    const ss = el("select", "t-sel t-seat"); ss.dataset.tseat = g.id; ss.setAttribute("aria-label", "Seat number for " + g.name);
+    const busy = [];
+    for (const o of cur.guests) if (o.id !== g.id && o.rsvp !== "no" && o.seat) for (let i = o.seat; i < o.seat + o.party; i++) busy[i] = true;
+    const ok = st => { for (let i = st; i < st + g.party; i++) if (busy[i]) return false; return true; };
+    const last = Math.max(m.seats - g.party + 1, g.seat);
+    for (let st = 1; st <= last; st++) if (st === g.seat || ok(st)){ const o = document.createElement("option"); o.value = st; o.textContent = seatLabel({seat:st, party:g.party}); if (st === g.seat) o.selected = true; ss.append(o); }
+    ctl.append(ss);
+  }
+  ctl.append(sel);
+  main.append(body, ctl); row.append(main); return row;
 }
 function tSection(title, meta, pill, pillCls, guests, m, cur){
   const sec = el("section", "group r-group"), head = el("div", "group-head"), left = el("div"), right = el("div", "gh-right");
@@ -4156,7 +4242,7 @@ function tSection(title, meta, pill, pillCls, guests, m, cur){
 }
 function renderSeating(){
   const m = seatModel(), q = ui.q.trim().toLowerCase();
-  const gs = g => [g.id, g.name, g.party, g.rsvp, g.side, g.group];
+  const gs = g => [g.id, g.name, g.party, g.rsvp, g.side, g.group, g.seat];
   const sig = JSON.stringify([m.seats, m.list.map(t => [t.name, t.used, t.guests.map(gs)]), m.unseated.map(gs), tUi.confirm, q]);
   setVal($("t-seats"), String(m.seats));
   if (sig === tSig) return;
@@ -4173,7 +4259,7 @@ function renderSeating(){
   const un = m.unseated.filter(match);
   if (un.length) out.push(tSection("Not seated yet", "Choose a table for each one", un.reduce((a, g) => a + g.party, 0) + " people", "warn", un, m, null));
   for (const t of m.list){
-    const rows = t.guests.filter(g => !q || match(g) || tKey(t.name).includes(q));
+    const rows = t.guests.filter(g => !q || match(g) || tKey(t.name).includes(q)).sort((a, b) => (a.seat || 99) - (b.seat || 99));
     if (q && !rows.length) continue;
     const cls = t.used > m.seats ? "warn" : t.used === m.seats ? "full" : t.used ? "some" : "";
     const meta = t.guests.length ? t.guests.filter(g => g.rsvp !== "no").map(g => g.name).join(", ") || "Only declined guests" : "Empty";
@@ -4203,10 +4289,14 @@ $("t-list").addEventListener("change", e => {
   else if (v === "__new"){ const name = nextTableName(seatModel().list.map(t => t.name)); addTableName(name); writeGuest(id, {table:name}); toast("Seated at " + tLabel(name) + "."); }
   else writeGuest(id, {table:v});
 });
+$("t-list").addEventListener("change", e => {
+  const s = e.target.closest("select[data-tseat]"); if (!s) return;
+  seatPin = s.dataset.tseat; writeGuest(seatPin, {seat:parseInt(s.value, 10)});
+});
 function exSeating(){
-  const m = seatModel(), out = [["Table", "Guest or family", "People", "Side", "Group", "RSVP"]];
-  for (const t of m.list) for (const g of t.guests) out.push([tLabel(t.name), g.name, g.party, G_SIDE_LABEL[g.side], g.group, exRsvp(g.rsvp)]);
-  for (const g of m.unseated) out.push(["(not seated)", g.name, g.party, G_SIDE_LABEL[g.side], g.group, exRsvp(g.rsvp)]);
+  const m = seatModel(), out = [["Table", "Seats", "Guest or family", "People", "Side", "Group", "RSVP"]];
+  for (const t of m.list) for (const g of t.guests.slice().sort((a, b) => (a.seat || 99) - (b.seat || 99))) out.push([tLabel(t.name), g.seat ? (g.party > 1 ? g.seat + "-" + (g.seat + g.party - 1) : String(g.seat)) : "", g.name, g.party, G_SIDE_LABEL[g.side], g.group, exRsvp(g.rsvp)]);
+  for (const g of m.unseated) out.push(["(not seated)", "", g.name, g.party, G_SIDE_LABEL[g.side], g.group, exRsvp(g.rsvp)]);
   return out;
 }
 
@@ -4350,7 +4440,9 @@ function fpSection(){
     const [x, y] = n <= SLOTS.length ? SLOTS[i] : [12 + (c + 0.5) * (76 / cols), 22 + (r + 0.5) * (66 / rows)];
     const it = place("fp_t_" + t.key, tLabel(t.name), t.used + "/" + m.seats, "fp-table" + (t.used > m.seats ? " over" : ""), x, y, false);
     const k = Math.min(m.seats, 16);
-    for (let c2 = 0; c2 < k; c2++){ const a = c2 / k * Math.PI * 2 - Math.PI / 2, ch = document.createElement("span"); ch.className = "fp-chair" + (c2 < t.used ? " on" : "");
+    // chairs filled where someone sits: seat 1 at the top, going clockwise
+    const occ = new Set(); for (const g of t.guests) if (g.rsvp !== "no" && g.seat) for (let q = g.seat; q < g.seat + g.party; q++) occ.add(q);
+    for (let c2 = 0; c2 < k; c2++){ const a = c2 / k * Math.PI * 2 - Math.PI / 2, ch = document.createElement("span"); ch.className = "fp-chair" + (occ.has(c2 + 1) ? " on" : "");
       ch.style.left = "calc(50% + " + (Math.cos(a) * 36).toFixed(1) + "px - 5.5px)"; ch.style.top = "calc(50% + " + (Math.sin(a) * 36).toFixed(1) + "px - 5.5px)"; it.append(ch); }
   });
   // start a new floor plan with the usual spots, once

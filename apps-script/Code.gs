@@ -220,19 +220,37 @@ function saveRsvp(c) {
   r.setValues([row]);
   return target > last ? 'new' : 'updated';
 }
+// A personal invitation link carries the guest's code (kirei-7k2qhx); it works in place of the passphrase.
+function guestByCode(code) {
+  code = String(code || '').trim().toLowerCase();
+  if (!/^[a-z0-9-]{6,40}$/.test(code)) return null;
+  const docs = readTable(TABS.guests);
+  for (const id in docs) {
+    const g = docs[id];
+    if (g && g.name && String(g.code || '').toLowerCase() === code) return {id: id, name: String(g.name), seats: guestSeats(g), table: clip(g.table, 40), seat: parseInt(g.seat, 10) || 0, rsvp: String(g.rsvp || '')};
+  }
+  return null;
+}
+// What a guest sees about their own invitation; the table only once the couple types yes in the Invite tab's showSeats row.
+function guestInfo(f, inv) {
+  const open = /^(yes|on|open|true)$/i.test(String((inv || readInvite()).showSeats || '').trim());
+  return {id: f.id, name: f.name, seats: f.seats, table: open ? f.table : '', seat: open && f.table ? f.seat || 0 : 0, reply: findReply(f)};
+}
 function guestAction(req) {
-  if (!samePass(req.passphrase, PASSPHRASE)) return out({ok: false, error: 'passphrase'});
+  const me = req.code ? guestByCode(req.code) : null;
+  if (!me && !samePass(req.passphrase, PASSPHRASE)) return out({ok: false, error: req.code && !req.passphrase ? 'code' : 'passphrase'});
   if (req.action === 'photo') return savePhoto(req.photo || {});
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    if (req.action === 'invite') return out({ok: true, invite: readInvite()});
+    if (req.action === 'invite') {
+      const inv = readInvite();
+      return out(me ? {ok: true, invite: inv, guest: guestInfo(me, inv)} : {ok: true, invite: inv});
+    }
     if (req.action === 'lookup') {
       const f = findGuest(req.name);
       if (f.error) return out({ok: false, error: f.error, code: f.code});
-      // the table only shows once the couple types yes in the Invite tab's showSeats row
-      const open = /^(yes|on|open|true)$/i.test(String(readInvite().showSeats || '').trim());
-      return out({ok: true, guest: {id: f.id, name: f.name, seats: f.seats, table: open ? f.table : '', reply: findReply(f)}});
+      return out({ok: true, guest: guestInfo(f)});
     }
     // An RSVP must name an invitation from the guest list, and can't use more seats than it has.
     const docs = readTable(TABS.guests), g = docs[String((req.rsvp || {}).id || '')];
@@ -263,7 +281,7 @@ function findGuest(typed) {
   Object.keys(docs).forEach(id => {
     const g = docs[id]; if (!g || !g.name) return;
     const have = nameWords(g.name);
-    if (want.every(w => have.indexOf(w) >= 0)) hits.push({id: id, name: String(g.name), seats: guestSeats(g), table: clip(g.table, 40), rsvp: String(g.rsvp || '')});
+    if (want.every(w => have.indexOf(w) >= 0)) hits.push({id: id, name: String(g.name), seats: guestSeats(g), table: clip(g.table, 40), seat: parseInt(g.seat, 10) || 0, rsvp: String(g.rsvp || '')});
   });
   if (hits.length === 1) return hits[0];
   if (hits.length > 1) {

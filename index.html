@@ -162,6 +162,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
 .seg.nums{grid-template-columns:repeat(auto-fill,minmax(56px,1fr))}
 .thanks{text-align:center}
 .who-replied{margin:10px auto 0;padding:8px 12px;max-width:420px;border-radius:10px;background:var(--surface);font-size:14px;color:var(--ink-2)}
+.seat-no{margin:0 0 6px;font-size:18px;font-weight:600;letter-spacing:.02em;color:var(--ink)}
 .seat-table{margin:10px 0 4px;font-family:var(--display);font-size:clamp(34px,10vw,48px);line-height:1.1;color:var(--accent)}
 .share-text{margin:0 0 4px;text-align:center;color:var(--ink-2)}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
@@ -365,6 +366,7 @@ footer .names{font-size:44px;color:var(--ink)}
         <p class="small" style="margin:0">Seat for</p>
         <p class="who-name" id="s-who"></p>
         <p class="seat-table" id="s-table"></p>
+        <p class="seat-no" id="s-seatno" hidden></p>
         <p class="small" id="s-note"></p>
         <button type="button" class="linkbtn" id="s-again">Look up someone else</button>
       </div>
@@ -411,18 +413,28 @@ footer .names{font-size:44px;color:var(--ink)}
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const API = (window.INVITE_API || "").trim();
-  let pass = "";
-  try { pass = sessionStorage.getItem("inv-pass") || ""; } catch (e) {}
+  // the passphrase and a personal link's code are remembered on this device, so coming back opens the invitation straight away
+  const store = {get:k => { try { return localStorage.getItem(k) || sessionStorage.getItem(k) || ""; } catch (e) { return ""; } },
+    set:(k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del:k => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) {} }};
+  let pass = store.get("inv-pass");
+  // a personal link looks like markandkathryn.com/#kirei-7k2qhx
+  const CODE_RE = /^(?:[a-z0-9]{1,12}-)?[2-9a-hjkmnp-z]{6}$/;
+  const fromLink = decodeURIComponent(location.hash.slice(1)).trim().toLowerCase();
+  let code = CODE_RE.test(fromLink) && !document.getElementById(fromLink) ? fromLink : store.get("inv-code");
 
   async function call(payload){
     if (!API) throw new Error("This invitation isn’t connected yet. Please check back soon.");
     let res;
     try {
+      if (code) payload = Object.assign({code}, payload);
       res = await fetch(API, {method:"POST", redirect:"follow", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(payload)});
     } catch (e) { throw new Error("Couldn’t reach the server. Check your connection and try again."); }
     let j;
     try { j = await res.json(); } catch (e) { throw new Error("Something went wrong. Please try again in a moment."); }
-    if (!j.ok) throw new Error(j.error === "passphrase" ? "That passphrase isn’t right. Check your invitation and try again." : (j.error || "Something went wrong."));
+    if (!j.ok){
+      if (j.error === "code"){ code = ""; store.del("inv-code"); const x = new Error("This invitation link isn’t working. Please type the passphrase from your invitation."); x.code = "code"; throw x; }
+      throw new Error(j.error === "passphrase" ? "That passphrase isn’t right. Check your invitation and try again." : (j.error || "Something went wrong."));
+    }
     return j;
   }
 
@@ -639,16 +651,22 @@ footer .names{font-size:44px;color:var(--ink)}
     err.textContent = ""; btn.disabled = true; btn.textContent = "Opening…";
     try {
       const j = await call({action:"invite", passphrase:p});
-      pass = p; try { sessionStorage.setItem("inv-pass", p); } catch (e) {}
+      if (p){ pass = p; store.set("inv-pass", p); }
+      if (code) store.set("inv-code", code);
       show(j.invite || {});
+      // their own invitation, from a personal link or the name they found last time
+      if (j.guest) welcome(j.guest);
+      else if (store.get("inv-me")){
+        try { const k = await call({action:"lookup", passphrase:pass, name:store.get("inv-me")}); legacy = false; welcome(k.guest); } catch (x) { store.del("inv-me"); }
+      }
     } catch (e) {
-      try { sessionStorage.removeItem("inv-pass"); } catch (x) {}
-      if (fromGate) err.textContent = e.message;
+      if (p && e.code !== "code"){ pass = ""; store.del("inv-pass"); }
+      if (fromGate || e.code === "code") err.textContent = e.message;
     }
     btn.disabled = false; btn.textContent = "Open invitation";
   }
   $("gate-form").addEventListener("submit", e => { e.preventDefault(); const v = $("pass").value.trim(); if (v) open(v, true); });
-  if (pass) open(pass, false);
+  if (code || pass) open(pass, false);
 
   /* ---- RSVP: find the invitation on the guest list, then reply for up to its seats ---- */
   let guest = null, legacy = false;
@@ -685,7 +703,7 @@ footer .names{font-size:44px;color:var(--ink)}
     $("who-name").textContent = g.name;
     $("who-seats").textContent = legacy ? "" : n === 1 ? "We have reserved 1 seat for you." : "We have reserved " + n + " seats for you.";
     $("who-seats").hidden = legacy;
-    if (!legacy && g.table) $("who-seats").textContent += " You’re seated at " + tLabel(String(g.table)) + ".";
+    if (!legacy && g.table) $("who-seats").textContent += " You’re seated at " + tLabel(String(g.table)) + (g.seat ? ", " + seatText(g).toLowerCase() : "") + ".";
     if (!legacy && !$("u-name").value) $("u-name").value = g.name;
     const box = $("r-count"); box.replaceChildren();
     for (let i = 1; i <= n; i++){ const l = el("label"), r = el("input"); r.type = "radio"; r.name = "cnt"; r.value = i; if (i === n) r.checked = true; l.append(r, document.createTextNode(String(i))); box.append(l); }
@@ -713,7 +731,7 @@ footer .names{font-size:44px;color:var(--ink)}
     btn.disabled = true; btn.textContent = "Searching…";
     try {
       const j = await call({action:"lookup", passphrase:pass, name});
-      legacy = false; startReply(j.guest);
+      legacy = false; startReply(j.guest); store.set("inv-me", name);
     } catch (x) {
       // an older server without guest-list checks: reply without a seat limit
       if (/Please enter your name/.test(x.message)){ legacy = true; startReply({id:"", name, seats:20}); }
@@ -721,8 +739,27 @@ footer .names{font-size:44px;color:var(--ink)}
     }
     btn.disabled = false; btn.textContent = "Find my invitation";
   });
+  // a guest we already know (personal link, or found before on this device): straight to their own RSVP and seat
+  function welcome(g){
+    if (!g || !g.id) return;
+    legacy = false; startReply(g);
+    $("f-name").value = "";
+    if (!$("seat-sec").hidden) showSeat(g);
+  }
   /* ---- find your seat ---- */
   function tLabel(t){ return /^\d+$/.test(t) ? "Table " + t : t; }
+  // "Seat 4", or "Seats 4–5" for a party of two
+  function seatText(g){ const s = +g.seat || 0, n = +g.seats || 1; return !s ? "" : n > 1 ? "Seats " + s + "–" + (s + n - 1) : "Seat " + s; }
+  function showSeat(g){
+    const t = String(g.table || "").trim();
+    $("s-who").textContent = g.name;
+    $("s-table").textContent = t ? tLabel(t) : ""; $("s-table").hidden = !t;
+    $("s-seatno").textContent = t ? seatText(g) : ""; $("s-seatno").hidden = !t || !g.seat;
+    $("s-note").textContent = !t ? "Your table hasn’t been assigned yet. Our ushers at the entrance will help you find your seat."
+      : g.seats > 1 ? "Everyone on your invitation sits together, side by side." : "";
+    $("seat").hidden = true; $("seat-res").hidden = false;
+    if (!$("u-name").value) $("u-name").value = g.name;
+  }
   $("seat").addEventListener("submit", async e => {
     e.preventDefault();
     const err = $("s-err"), btn = $("s-btn"); err.textContent = "";
@@ -730,13 +767,8 @@ footer .names{font-size:44px;color:var(--ink)}
     if (!name){ err.textContent = "Please type your name."; $("s-name").focus(); return; }
     btn.disabled = true; btn.textContent = "Searching…";
     try {
-      const j = await call({action:"lookup", passphrase:pass, name}), g = j.guest, t = String(g.table || "").trim();
-      $("s-who").textContent = g.name;
-      $("s-table").textContent = t ? tLabel(t) : ""; $("s-table").hidden = !t;
-      $("s-note").textContent = !t ? "Your table hasn’t been assigned yet. Our ushers at the entrance will help you find your seat."
-        : g.seats > 1 ? "Everyone on your invitation sits here together." : "";
-      $("seat").hidden = true; $("seat-res").hidden = false;
-      if (!$("u-name").value) $("u-name").value = g.name;
+      const j = await call({action:"lookup", passphrase:pass, name});
+      showSeat(j.guest);
     } catch (x) { err.textContent = x.message; }
     btn.disabled = false; btn.textContent = "Find my seat";
   });
@@ -792,8 +824,8 @@ footer .names{font-size:44px;color:var(--ink)}
   });
 
   // back to the name search, for another invitation
-  function searchAgain(){ guest = null; $("rsvp").hidden = true; $("done").hidden = true; $("find").hidden = false; $("f-err").textContent = ""; $("f-name").value = ""; $("f-name").focus(); }
-  $("not-me").addEventListener("click", searchAgain);
+  function searchAgain(forget){ if (forget === true) store.del("inv-me"); guest = null; $("rsvp").hidden = true; $("done").hidden = true; $("find").hidden = false; $("f-err").textContent = ""; $("f-name").value = ""; $("f-name").focus(); }
+  $("not-me").addEventListener("click", () => searchAgain(true));
 
   $("rsvp").addEventListener("submit", async e => {
     e.preventDefault();
