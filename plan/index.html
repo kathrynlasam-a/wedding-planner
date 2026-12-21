@@ -3183,10 +3183,14 @@ function cleanGuest(g){
     sent: g.sent === true, created: typeof g.created === "number" ? g.created : 0,
     code: typeof g.code === "string" && /^[a-z0-9-]{6,40}$/.test(g.code) ? g.code : "",
     seat: Number.isInteger(g.seat) && g.seat >= 1 && g.seat <= 99 ? g.seat : 0,
+    email: str(g.email, 120),
+    coming: Number.isInteger(g.coming) && g.coming >= 0 && g.coming <= 20 ? g.coming : 0,
   };
 }
+// People who will actually come: once a guest accepts with fewer seats than reserved, only those count
+function headCount(g){ return g.rsvp === "yes" && g.coming >= 1 ? Math.min(g.coming, g.party) : g.party; }
 // "Seat 4" or "Seats 4–5": a party sits side by side, starting at its seat number
-function seatLabel(g){ return g.seat ? (g.party > 1 ? "Seats " + g.seat + "–" + (g.seat + g.party - 1) : "Seat " + g.seat) : ""; }
+function seatLabel(g){ const k = headCount(g); return g.seat ? (k > 1 ? "Seats " + g.seat + "–" + (g.seat + k - 1) : "Seat " + g.seat) : ""; }
 // Personal invitation links: the guest's first name and a random part nobody can guess, like kirei-7k2qhx
 const CODE_CHARS = "23456789abcdefghjkmnpqrstuvwxyz";
 function newGuestCode(name){
@@ -3209,14 +3213,16 @@ function assignSeats(){
     const order = gs.slice().sort((a, b) => (b.id === seatPin) - (a.id === seatPin) || (a.seat || 999) - (b.seat || 999) || a.created - b.created);
     const later = [];
     for (const g of order){
-      if (g.seat >= 1 && g.seat + g.party - 1 <= cap && fits(g.seat, g.party)){ take(g.seat, g.party); want[g.id] = g.seat; }
+      const k = headCount(g);
+      if (g.seat >= 1 && g.seat + k - 1 <= cap && fits(g.seat, k)){ take(g.seat, k); want[g.id] = g.seat; }
       else later.push(g);
     }
     for (const g of later){
       let s = 0;
-      for (let i = 1; i + g.party - 1 <= cap; i++) if (fits(i, g.party)){ s = i; break; }
-      if (!s){ s = taken.length || 1; while (!fits(s, g.party)) s++; }   // a full table: seats past its size, so nobody is left without a number
-      take(s, g.party); want[g.id] = s;
+      const k = headCount(g);
+      for (let i = 1; i + k - 1 <= cap; i++) if (fits(i, k)){ s = i; break; }
+      if (!s){ s = taken.length || 1; while (!fits(s, k)) s++; }   // a full table: seats past its size, so nobody is left without a number
+      take(s, k); want[g.id] = s;
     }
   }
   let n = 0;
@@ -3294,7 +3300,7 @@ function guestRow(g){
   const main = el("div", "g-main");
   const body = el("button", "g-body"); body.type = "button"; body.dataset.gtoggle = g.id; body.setAttribute("aria-expanded", String(open));
   body.append(el("span", "g-name", g.name || "Unnamed guest"));
-  const meta = [G_SIDE_LABEL[g.side], g.group, g.party > 1 ? "Party of " + g.party : "", g.table ? "Table " + g.table + (g.seat ? ", " + seatLabel(g).toLowerCase() : "") : "", g.sent ? "Invitation sent" : "", gRoleMap[g.id] ? "Role: " + gRoleMap[g.id].join(", ") : ""].filter(Boolean).join(" · ");
+  const meta = [G_SIDE_LABEL[g.side], g.group, g.party > 1 ? "Party of " + g.party + (headCount(g) < g.party ? " (" + headCount(g) + " coming)" : "") : "", g.table ? "Table " + g.table + (g.seat ? ", " + seatLabel(g).toLowerCase() : "") : "", g.sent ? "Invitation sent" : "", gRoleMap[g.id] ? "Role: " + gRoleMap[g.id].join(", ") : ""].filter(Boolean).join(" · ");
   body.append(el("span", "g-meta", meta));
   const sel = gOpts(document.createElement("select"), G_RSVP);
   sel.className = "g-rsvp"; sel.id = "g-" + g.id + "-rsvp"; sel.dataset.gid = g.id; sel.dataset.gf = "rsvp"; sel.value = g.rsvp;
@@ -3312,6 +3318,10 @@ function guestDetails(g){
   const side = gOpts(document.createElement("select"), G_SIDES); side.value = g.side;
   const group = gOpts(document.createElement("select"), G_GROUPS); group.value = g.group;
   grid.append(text("name", "Name", g.name, 120), field("party", "People in this party", party), field("side", "Side", side), field("group", "Group", group), text("table", "Table", g.table, 40), text("meal", "Meal or dietary needs", g.meal, 80));
+  // their email (from their RSVP, or typed here) gets the details, their seat and the reminders; how many are coming once they accept
+  const em = text("email", "Email", g.email, 120); em.querySelector("input").type = "email"; em.querySelector("input").inputMode = "email";
+  const cm = document.createElement("input"); cm.type = "number"; cm.min = "0"; cm.max = String(g.party); cm.inputMode = "numeric"; cm.value = g.coming ? String(g.coming) : ""; cm.placeholder = String(g.party);
+  grid.append(em, field("coming", "Coming (if fewer than invited)", cm));
   const notes = document.createElement("textarea"); notes.value = g.notes; notes.maxLength = 1000; notes.rows = 2;
   const sent = document.createElement("input"); sent.type = "checkbox"; sent.checked = g.sent;
   const chk = el("label", "chk"); sent.id = "g-" + g.id + "-sent"; sent.dataset.gid = g.id; sent.dataset.gf = "sent"; chk.append(sent, document.createTextNode("Invitation sent"));
@@ -3348,8 +3358,9 @@ function renderGuests(){
   const sig = JSON.stringify([all, gRoleMap, gUi.filter, gUi.group, gUi.side, gUi.sort, [...gUi.open], gUi.confirm, ui.q, settings.guests]);
   if (sig === gSig) return;
   gSig = sig;
-  const heads = f => all.filter(f).reduce((s, g) => s + g.party, 0);
-  const total = heads(() => true), yes = heads(g => g.rsvp === "yes"), no = heads(g => g.rsvp === "no"), wait = heads(g => g.rsvp === "pending");
+  const heads = f => all.filter(f).reduce((s, g) => s + g.party, 0), coming = f => all.filter(f).reduce((s, g) => s + headCount(g), 0);
+  const total = heads(() => true), yes = coming(g => g.rsvp === "yes"), no = heads(g => g.rsvp === "no"), wait = heads(g => g.rsvp === "pending");
+  const unused = heads(g => g.rsvp === "yes") - yes;   // reserved seats a guest who accepted won't use
   const tables = new Set(all.filter(g => g.table && g.rsvp !== "no").map(g => g.table.trim().toLowerCase())).size;
   $("g-meta").textContent = all.length ? `${all.length} ${all.length === 1 ? "invitation" : "invitations"} · ${total} ${total === 1 ? "person" : "people"}${tables ? " · " + tables + (tables === 1 ? " table" : " tables") + " assigned" : ""}` : "Add everyone you plan to invite, and track who has replied.";
   const stats = $("g-stats"); stats.replaceChildren();
@@ -3360,7 +3371,7 @@ function renderGuests(){
     d.title = "Show " + (f === "all" && sd === "all" ? "everyone invited" : k.toLowerCase());
     d.append(el("p", "k", k), el("p", "v", String(v))); if (sub) d.append(el("p", "sub", sub)); stats.append(d);
   };
-  stat("Invited", total, "", "people", "all", "all");
+  stat("Invited", total, "", unused ? "people · " + unused + (unused === 1 ? " seat" : " seats") + " not used" : "people", "all", "all");
   stat("Attending", yes, "yes", "confirmed", "yes", "all");
   stat("Awaiting reply", wait, "", "not yet answered", "pending", "all");
   stat("Declined", no, "no", "", "no", "all");
@@ -3449,6 +3460,7 @@ $("g-list").addEventListener("change", e => {
   const id = t.dataset.gid; let v;
   if (f === "sent") v = t.checked;
   else if (f === "party"){ v = Math.min(20, Math.max(1, parseInt(t.value, 10) || 1)); }
+  else if (f === "coming"){ v = Math.min(20, Math.max(0, parseInt(t.value, 10) || 0)); }
   else if (f === "notes") v = t.value.slice(0, 1000);
   else v = t.value.trim();
   if (f === "name" && !v){ gSkipped = true; renderAll(); return; }
@@ -4033,8 +4045,8 @@ const exRsvp = k => (G_RSVP.find(x => x[0] === k) || ["", ""])[1];
 function exGuests(){
   const rm = {};
   for (const r of roleList()) if (!r.hidden) for (const m of r.members) (rm[m.id] = rm[m.id] || []).push(r.title);
-  return [["Name","Side","Group","People","RSVP","Table","Meal or dietary needs","Notes","Invitation sent","Role","Personal invitation link"],
-    ...guestList().map(g => [g.name, G_SIDE_LABEL[g.side], g.group, g.party, exRsvp(g.rsvp), g.table, g.meal, g.notes, g.sent ? "Yes" : "No", (rm[g.id] || []).join("; "), guestLink(g)])];
+  return [["Name","Side","Group","People","Coming","RSVP","Table","Seat","Meal or dietary needs","Notes","Email","Invitation sent","Role","Personal invitation link"],
+    ...guestList().map(g => [g.name, G_SIDE_LABEL[g.side], g.group, g.party, g.rsvp === "yes" ? headCount(g) : "", exRsvp(g.rsvp), g.table, seatLabel(g), g.meal, g.notes, g.email, g.sent ? "Yes" : "No", (rm[g.id] || []).join("; "), guestLink(g)])];
 }
 function exRoles(){
   return [["Section","Role","People needed","Filled","Who","Waiting for a yes","Notes","Removed from list"],
@@ -4163,7 +4175,7 @@ function seatModel(){
     if (!t){ if (g.rsvp !== "no") unseated.push(g); continue; }
     const k = tKey(t); let row = tabs.get(k);
     if (!row){ row = {key:k, name:t, guests:[], used:0}; tabs.set(k, row); }
-    row.guests.push(g); if (g.rsvp !== "no") row.used += g.party;
+    row.guests.push(g); if (g.rsvp !== "no") row.used += headCount(g);
   }
   return {seats, unseated, list:[...tabs.values()].sort((a, b) => T_COLL.compare(a.name, b.name))};
 }
@@ -4190,19 +4202,20 @@ function autoSeat(){
   const tabs = m.list.map(t => ({name:t.name, free:m.seats - t.used}));
   let ptr = 0, made = 0;
   for (const g of rest){
-    let i = ptr; while (i < tabs.length && tabs[i].free < g.party) i++;
+    const k = headCount(g);
+    let i = ptr; while (i < tabs.length && tabs[i].free < k) i++;
     if (i === tabs.length){
       const name = nextTableName(tabs.map(t => t.name));
-      tabs.push({name, free:Math.max(m.seats, g.party)}); addTableName(name); made++;
+      tabs.push({name, free:Math.max(m.seats, k)}); addTableName(name); made++;
     }
-    ptr = i; tabs[i].free -= g.party;
+    ptr = i; tabs[i].free -= k;
     writeGuest(g.id, {table:tabs[i].name});
   }
   toast("Seated " + rest.length + (rest.length === 1 ? " party" : " parties") + (made ? " and added " + made + (made === 1 ? " table" : " tables") : "") + ". Move anyone you want elsewhere.");
 }
 function tRow(g, m, cur){
   const row = el("div", "g-row t-row rs-" + g.rsvp), main = el("div", "g-main"), body = el("div", "g-body");
-  body.append(el("div", "g-name", (g.group === "VIP" ? "★ " : "") + g.name), el("div", "g-meta", [g.party > 1 ? "Party of " + g.party : "1 person", G_SIDE_LABEL[g.side], g.group, g.rsvp === "no" ? "Declined" : g.rsvp === "pending" ? "Awaiting reply" : ""].filter(Boolean).join(" · ")));
+  body.append(el("div", "g-name", (g.group === "VIP" ? "★ " : "") + g.name), el("div", "g-meta", [headCount(g) > 1 ? headCount(g) + " people" + (headCount(g) < g.party ? " (of " + g.party + " invited)" : "") : "1 person" + (g.party > 1 ? " (of " + g.party + " invited)" : ""), G_SIDE_LABEL[g.side], g.group, g.rsvp === "no" ? "Declined" : g.rsvp === "pending" ? "Awaiting reply" : ""].filter(Boolean).join(" · ")));
   const sel = el("select", "t-sel"); sel.dataset.tg = g.id; sel.setAttribute("aria-label", "Seat " + g.name);
   const opt = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.append(o); };
   opt("", cur ? "Move to…" : "Choose a table");
@@ -4214,10 +4227,11 @@ function tRow(g, m, cur){
   if (cur && g.rsvp !== "no" && g.seat){
     const ss = el("select", "t-sel t-seat"); ss.dataset.tseat = g.id; ss.setAttribute("aria-label", "Seat number for " + g.name);
     const busy = [];
-    for (const o of cur.guests) if (o.id !== g.id && o.rsvp !== "no" && o.seat) for (let i = o.seat; i < o.seat + o.party; i++) busy[i] = true;
-    const ok = st => { for (let i = st; i < st + g.party; i++) if (busy[i]) return false; return true; };
-    const last = Math.max(m.seats - g.party + 1, g.seat);
-    for (let st = 1; st <= last; st++) if (st === g.seat || ok(st)){ const o = document.createElement("option"); o.value = st; o.textContent = seatLabel({seat:st, party:g.party}); if (st === g.seat) o.selected = true; ss.append(o); }
+    const k = headCount(g);
+    for (const o of cur.guests) if (o.id !== g.id && o.rsvp !== "no" && o.seat) for (let i = o.seat; i < o.seat + headCount(o); i++) busy[i] = true;
+    const ok = st => { for (let i = st; i < st + k; i++) if (busy[i]) return false; return true; };
+    const last = Math.max(m.seats - k + 1, g.seat);
+    for (let st = 1; st <= last; st++) if (st === g.seat || ok(st)){ const o = document.createElement("option"); o.value = st; o.textContent = seatLabel({seat:st, party:k, rsvp:"pending"}); if (st === g.seat) o.selected = true; ss.append(o); }
     ctl.append(ss);
   }
   ctl.append(sel);
@@ -4242,12 +4256,12 @@ function tSection(title, meta, pill, pillCls, guests, m, cur){
 }
 function renderSeating(){
   const m = seatModel(), q = ui.q.trim().toLowerCase();
-  const gs = g => [g.id, g.name, g.party, g.rsvp, g.side, g.group, g.seat];
+  const gs = g => [g.id, g.name, g.party, g.rsvp, g.side, g.group, g.seat, g.coming];
   const sig = JSON.stringify([m.seats, m.list.map(t => [t.name, t.used, t.guests.map(gs)]), m.unseated.map(gs), tUi.confirm, q]);
   setVal($("t-seats"), String(m.seats));
   if (sig === tSig) return;
   tSig = sig;
-  const seated = m.list.reduce((a, t) => a + t.used, 0), left = m.unseated.reduce((a, g) => a + g.party, 0);
+  const seated = m.list.reduce((a, t) => a + t.used, 0), left = m.unseated.reduce((a, g) => a + headCount(g), 0);
   const free = m.list.reduce((a, t) => a + Math.max(0, m.seats - t.used), 0), over = m.list.filter(t => t.used > m.seats).length;
   $("t-meta").textContent = m.list.length ? m.list.length + (m.list.length === 1 ? " table" : " tables") + ", " + m.seats + " seats each" : "Add your first table, or tap Seat everyone left to start.";
   const stats = $("t-stats"); stats.replaceChildren();
@@ -4257,7 +4271,7 @@ function renderSeating(){
   const match = g => !q || (g.name + " " + g.group + " " + g.table).toLowerCase().includes(q);
   const out = [];
   const un = m.unseated.filter(match);
-  if (un.length) out.push(tSection("Not seated yet", "Choose a table for each one", un.reduce((a, g) => a + g.party, 0) + " people", "warn", un, m, null));
+  if (un.length) out.push(tSection("Not seated yet", "Choose a table for each one", un.reduce((a, g) => a + headCount(g), 0) + " people", "warn", un, m, null));
   for (const t of m.list){
     const rows = t.guests.filter(g => !q || match(g) || tKey(t.name).includes(q)).sort((a, b) => (a.seat || 99) - (b.seat || 99));
     if (q && !rows.length) continue;
@@ -4295,7 +4309,7 @@ $("t-list").addEventListener("change", e => {
 });
 function exSeating(){
   const m = seatModel(), out = [["Table", "Seats", "Guest or family", "People", "Side", "Group", "RSVP"]];
-  for (const t of m.list) for (const g of t.guests.slice().sort((a, b) => (a.seat || 99) - (b.seat || 99))) out.push([tLabel(t.name), g.seat ? (g.party > 1 ? g.seat + "-" + (g.seat + g.party - 1) : String(g.seat)) : "", g.name, g.party, G_SIDE_LABEL[g.side], g.group, exRsvp(g.rsvp)]);
+  for (const t of m.list) for (const g of t.guests.slice().sort((a, b) => (a.seat || 99) - (b.seat || 99))) out.push([tLabel(t.name), g.seat ? (headCount(g) > 1 ? g.seat + "-" + (g.seat + headCount(g) - 1) : String(g.seat)) : "", g.name, g.party, G_SIDE_LABEL[g.side], g.group, exRsvp(g.rsvp)]);
   for (const g of m.unseated) out.push(["(not seated)", "", g.name, g.party, G_SIDE_LABEL[g.side], g.group, exRsvp(g.rsvp)]);
   return out;
 }
@@ -4441,7 +4455,7 @@ function fpSection(){
     const it = place("fp_t_" + t.key, tLabel(t.name), t.used + "/" + m.seats, "fp-table" + (t.used > m.seats ? " over" : ""), x, y, false);
     const k = Math.min(m.seats, 16);
     // chairs filled where someone sits: seat 1 at the top, going clockwise
-    const occ = new Set(); for (const g of t.guests) if (g.rsvp !== "no" && g.seat) for (let q = g.seat; q < g.seat + g.party; q++) occ.add(q);
+    const occ = new Set(); for (const g of t.guests) if (g.rsvp !== "no" && g.seat) for (let q = g.seat; q < g.seat + headCount(g); q++) occ.add(q);
     for (let c2 = 0; c2 < k; c2++){ const a = c2 / k * Math.PI * 2 - Math.PI / 2, ch = document.createElement("span"); ch.className = "fp-chair" + (occ.has(c2 + 1) ? " on" : "");
       ch.style.left = "calc(50% + " + (Math.cos(a) * 36).toFixed(1) + "px - 5.5px)"; ch.style.top = "calc(50% + " + (Math.sin(a) * 36).toFixed(1) + "px - 5.5px)"; it.append(ch); }
   });

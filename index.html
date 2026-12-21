@@ -43,7 +43,7 @@ h1.gate-h{margin:0;font-family:var(--display);font-style:italic;font-weight:500;
 .rule i{font-style:normal;font-size:15px}
 .lead{text-align:center;color:var(--ink-2);margin:0 0 20px}
 label{display:block;font-size:13px;font-weight:600;color:var(--ink-2);margin:16px 0 6px}
-input[type=text],input[type=number],input[type=password],textarea{width:100%;border:1px solid var(--line);background:transparent;color:inherit;border-radius:10px;padding:11px 12px;font:inherit}
+input[type=text],input[type=email],input[type=number],input[type=password],textarea{width:100%;border:1px solid var(--line);background:transparent;color:inherit;border-radius:10px;padding:11px 12px;font:inherit}
 textarea{min-height:84px;resize:vertical}
 input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:600;padding:12px 22px;cursor:pointer;text-decoration:none}
@@ -339,6 +339,9 @@ footer .names{font-size:44px;color:var(--ink)}
           <textarea id="r-who" maxlength="400" placeholder="One name per line"></textarea>
           <label for="r-diet">Dietary needs or allergies</label>
           <input id="r-diet" type="text" maxlength="300">
+          <label for="r-email">Your email</label>
+          <input id="r-email" type="email" maxlength="120" autocomplete="email" inputmode="email" placeholder="name@example.com">
+          <p class="hint" id="r-email-hint">We’ll email you the details, your seat once it’s ready, and a reminder a month and a week before the wedding.</p>
         </div>
         <label for="r-msg">A message for us</label>
         <textarea id="r-msg" maxlength="1000" placeholder="Your wishes, a memory, or a few words for us" required></textarea>
@@ -687,13 +690,17 @@ footer .names{font-size:44px;color:var(--ink)}
   const namesKnown = () => !legacy && !!guest && !isFamily() && count() === guest.seats && namedOn(guest.name) === count();
   // plus ones: everyone named on the invitation is coming (one named guest, or every seat used), so only the people they bring are asked for
   const plusOnes = () => { if (legacy || !guest || isFamily()) return 0; const n = namedOn(guest.name); return (n === 1 || count() === guest.seats) && n < count() ? count() - n : 0; };
+  // using fewer seats than reserved (1 of 2): they say who's coming
+  const askWho = () => !legacy && !!guest && count() < guest.seats && !plusOnes();
   function showWho(){
-    const skip = count() < 2 || namesKnown(), l = document.querySelector('label[for="r-who"]'), extra = plusOnes();
+    const ask = askWho(), skip = !ask && (count() < 2 || namesKnown()), l = document.querySelector('label[for="r-who"]'), extra = plusOnes();
     $("r-who").hidden = l.hidden = skip;
-    l.textContent = extra === 1 ? "Your plus one’s name" : extra > 1 ? "Names of the " + extra + " guests you’re bringing" : "Names of everyone coming, including you";
+    l.textContent = ask ? (count() === 1 ? "Who’s coming?" : "Names of who’s coming") : extra === 1 ? "Your plus one’s name" : extra > 1 ? "Names of the " + extra + " guests you’re bringing" : "Names of everyone coming, including you";
     const keep = guest && guest.reply && guest.reply.attending === "yes" && count() <= (guest.reply.guests || 0);
-    $("r-who").placeholder = keep ? "Leave blank to keep the names you sent before" : extra === 1 ? "First and last name" : "One name per line, so we can prepare your seats";
-    $("r-who").rows = extra === 1 ? 1 : 3;
+    $("r-who").placeholder = keep ? "Leave blank to keep the names you sent before" : (extra === 1 || (ask && count() === 1)) ? "First and last name" : "One name per line, so we can prepare your seats";
+    $("r-who").rows = (extra === 1 || (ask && count() === 1)) ? 1 : 3;
+    // one person invited by name, using one seat: it's them, so their name is filled in
+    if (ask && count() === 1 && namedOn(guest.name) === 1 && !$("r-who").value.trim()) $("r-who").value = guest.name;
   }
   $("r-count").addEventListener("change", showWho);
   attEls().forEach(r => r.addEventListener("change", () => { $("yes-only").hidden = att() !== "yes"; }));
@@ -705,7 +712,7 @@ footer .names{font-size:44px;color:var(--ink)}
   function startReply(g){
     if (!guest || guest.id !== g.id || legacy){
       attEls().forEach(r => { r.checked = false; }); $("yes-only").hidden = true;
-      $("r-who").value = ""; $("r-diet").value = ""; $("r-msg").value = ""; $("r-err").textContent = "";
+      $("r-who").value = ""; $("r-diet").value = ""; $("r-msg").value = ""; $("r-email").value = ""; $("r-err").textContent = "";
     }
     guest = g; const n = legacy ? 10 : g.seats;
     $("who-name").textContent = g.name;
@@ -727,6 +734,7 @@ footer .names{font-size:44px;color:var(--ink)}
       const c = document.querySelector('input[name="cnt"][value="' + Math.min(rp.guests || n, n) + '"]'); if (rp.guests && c) c.checked = true;
     }
     $("r-msg").placeholder = rp ? "Leave blank to keep the message you sent before" : "Your wishes, a memory, or a few words for us";
+    $("r-email").placeholder = g.emailHint ? "We’re sending to " + g.emailHint + " (type a new one to change it)" : "name@example.com";
     $("r-btn").textContent = rp ? "Update my RSVP" : "Send RSVP";
     // names are only asked for when more than one seat is used
     showWho();
@@ -774,7 +782,7 @@ footer .names{font-size:44px;color:var(--ink)}
   function tLabel(t){ return /^\d+$/.test(t) ? "Table " + t : t; }
   // only the guest's own seat: "Seat 4" (a plus one sits next to them); a couple or family named together gets "Seats 4–5"
   function seatText(g){
-    const s = +g.seat || 0, n = +g.seats || 1; if (!s) return "";
+    const s = +g.seat || 0, used = g.reply && g.reply.attending === "yes" && g.reply.guests ? g.reply.guests : 0, n = Math.min(+g.seats || 1, used || +g.seats || 1); if (!s) return "";
     const own = /\b(family|pamilya|household)\b/i.test(g.name) ? n : Math.max(1, Math.min(namedOn(g.name), n));
     return own > 1 ? "Seats " + s + "–" + (s + own - 1) : "Seat " + s;
   }
@@ -858,22 +866,28 @@ footer .names{font-size:44px;color:var(--ink)}
     const err = $("r-err"), btn = $("r-btn"); err.textContent = "";
     if (!guest){ $("rsvp").hidden = true; $("find").hidden = false; return; }
     if (!att()){ err.textContent = "Please choose whether you can come."; return; }
+    const em = $("r-email").value.trim();
+    // accepting needs an email (unless they gave one before), so we can send the details, their seat and reminders
+    if (att() === "yes" && !em && !guest.emailHint){ err.textContent = "Please type your email so we can send you the details."; $("r-email").focus(); return; }
+    if (att() === "yes" && em && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)){ err.textContent = "Please check your email address."; $("r-email").focus(); return; }
     const was = guest.reply;
     if (!was && !$("r-msg").value.trim()){ err.textContent = "Please write us a short message."; $("r-msg").focus(); return; }
     const keepNames = was && was.attending === "yes" && count() <= (was.guests || 0);
-    if (att() === "yes" && count() > 1 && !namesKnown() && !keepNames && !$("r-who").value.trim()){ const x = plusOnes(); err.textContent = x === 1 ? "Please write your plus one’s name." : x > 1 ? "Please write the names of the guests you’re bringing." : "Please write the names of everyone coming, including you."; $("r-who").focus(); return; }
+    if (att() === "yes" && (askWho() || (count() > 1 && !namesKnown())) && !keepNames && !$("r-who").value.trim()){ const x = plusOnes(); err.textContent = askWho() ? "Please write the name of who’s coming." : x === 1 ? "Please write your plus one’s name." : x > 1 ? "Please write the names of the guests you’re bringing." : "Please write the names of everyone coming, including you."; $("r-who").focus(); return; }
     btn.disabled = true; btn.textContent = "Sending…";
     try {
       const j = await call({action:"rsvp", passphrase:pass, rsvp:{
-        id:guest.id, name:guest.name, attending:att(), guests:att() === "yes" ? count() : 0, who:count() < 2 ? ($("f-name").value.trim() || guest.name) : namesKnown() ? guest.name : plusOnes() ? ($("r-who").value.trim() ? guest.name + "\n" + $("r-who").value.trim() : "") : $("r-who").value, diet:$("r-diet").value, message:$("r-msg").value}});
-      const first = guest.name.split(/\s+/)[0];
+        id:guest.id, name:guest.name, attending:att(), guests:att() === "yes" ? count() : 0, who:askWho() ? $("r-who").value.trim() : count() < 2 ? ($("f-name").value.trim() || guest.name) : namesKnown() ? guest.name : plusOnes() ? ($("r-who").value.trim() ? guest.name + "\n" + $("r-who").value.trim() : "") : $("r-who").value, diet:$("r-diet").value, message:$("r-msg").value, email:att() === "yes" ? em : ""}});
+      const first = (askWho() && $("r-who").value.trim() ? $("r-who").value.trim() : guest.name).split(/\s+/)[0];
       $("done-msg").textContent = (att() === "yes" ? "We can’t wait to celebrate with you, " : "We’ll miss you, ") + first + ". " + (j.status === "updated" ? "Your reply has been updated." : "Your reply has been received.");
       $("rsvp").hidden = true; $("done").hidden = false;
+      if (att() === "yes" && em) $("done-msg").textContent += " We’ve emailed the details to " + em + ".";
       // if they change it again, start from this reply
       if (!legacy){
         const prevWith = guest.reply && guest.reply.with || [];
         const typed = $("r-who").hidden ? [] : $("r-who").value.split(/\n+/).map(x => x.trim()).filter(x => x && x.toLowerCase() !== guest.name.toLowerCase());
-        guest.reply = {attending:att(), guests:att() === "yes" ? count() : 0, date:new Date().toISOString().slice(0, 10), with:att() === "yes" ? (typed.length ? typed : prevWith) : []}; showReplied(guest.reply); $("r-msg").placeholder = "Leave blank to keep the message you sent before";
+        guest.reply = {attending:att(), guests:att() === "yes" ? count() : 0, date:new Date().toISOString().slice(0, 10), with:att() === "yes" ? (typed.length ? typed : prevWith) : []};
+        if (em){ const m = /^([^@]+)@(.+)$/.exec(em); guest.emailHint = m[1].slice(0, 1) + "•••@" + m[2]; $("r-email").value = ""; $("r-email").placeholder = "We’re sending to " + guest.emailHint + " (type a new one to change it)"; } showReplied(guest.reply); $("r-msg").placeholder = "Leave blank to keep the message you sent before";
         if (j.table !== undefined){ guest.table = j.table || ""; guest.seat = j.seat || 0; }
         seatView(guest);
       }

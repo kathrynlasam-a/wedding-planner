@@ -139,7 +139,9 @@ const INVITE_DEFAULTS = [
   ['mapUrl', ''],
   ['contact', '']
 ];
-const RSVP_HEADER = ['Received', 'Name', 'Attending', 'Guests', 'Who is coming', 'Dietary needs', 'Message'];
+const RSVP_HEADER = ['Received', 'Name', 'Attending', 'Guests', 'Who is coming', 'Dietary needs', 'Message', 'Email'];
+// Where the invitation lives, for links in emails.
+const SITE_URL = 'https://markandkathryn.com/';
 
 function samePass(a, b) {
   a = String(a || '').trim().toLowerCase();
@@ -156,8 +158,10 @@ function cleanRsvp(r, seats) {
   let guests = parseInt(r.guests, 10);
   if (!(guests >= 1 && guests <= (seats || 1))) guests = Math.min(Math.max(guests || 1, 1), seats || 1);
   if (attending !== 'Yes') guests = 0;
+  const email = clip(r.email, 120).toLowerCase();
   return {name: clip(r.name, 120), attending: attending, guests: guests,
-    who: clip(r.who, 400), diet: clip(r.diet, 300), message: clip(r.message, 1000)};
+    who: clip(r.who, 400), diet: clip(r.diet, 300), message: clip(r.message, 1000),
+    email: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) ? email : ''};
 }
 function inviteSheet() {
   let sh = ss().getSheetByName('Invite');
@@ -210,7 +214,8 @@ function saveRsvp(c) {
     sh.getRange(1, 1, 1, RSVP_HEADER.length).setValues([RSVP_HEADER]).setFontWeight('bold');
     sh.setFrozenRows(1);
   }
-  const row = [new Date().toISOString(), c.name, c.attending, c.guests, c.who, c.diet, c.message];
+  if (sh.getLastColumn() < RSVP_HEADER.length) sh.getRange(1, 1, 1, RSVP_HEADER.length).setValues([RSVP_HEADER]).setFontWeight('bold');
+  const row = [new Date().toISOString(), c.name, c.attending, c.guests, c.who, c.diet, c.message, c.email];
   let target = 0;
   const last = sh.getLastRow();
   if (last > 1) {
@@ -226,6 +231,7 @@ function saveRsvp(c) {
     if (!row[4] && c.attending === 'Yes') row[4] = String(prev[4] || '');
     if (!row[5] && c.attending === 'Yes') row[5] = String(prev[5] || '');
     if (!row[6]) row[6] = String(prev[6] || '');
+    if (!row[7]) row[7] = String(prev[7] || '');
   }
   const r = sh.getRange(target, 1, 1, row.length);
   r.setNumberFormat('@');
@@ -239,7 +245,7 @@ function guestByCode(code) {
   const docs = readTable(TABS.guests);
   for (const id in docs) {
     const g = docs[id];
-    if (g && g.name && String(g.code || '').toLowerCase() === code) return {id: id, name: String(g.name), seats: guestSeats(g), table: clip(g.table, 40), seat: parseInt(g.seat, 10) || 0, rsvp: String(g.rsvp || '')};
+    if (g && g.name && String(g.code || '').toLowerCase() === code) return {id: id, name: String(g.name), seats: guestSeats(g), table: clip(g.table, 40), seat: parseInt(g.seat, 10) || 0, rsvp: String(g.rsvp || ''), email: String(g.email || '')};
   }
   return null;
 }
@@ -248,7 +254,7 @@ function guestByCode(code) {
 function seatsOpen(inv) { return /^(yes|on|open|true)$/i.test(String((inv || inviteCached()).showSeats || '').trim()); }
 function guestInfo(f, inv) {
   const show = seatsOpen(inv) && f.rsvp === 'yes';
-  return {id: f.id, name: f.name, seats: f.seats, table: show ? f.table : '', seat: show && f.table ? f.seat || 0 : 0, reply: findReply(f)};
+  return {id: f.id, name: f.name, seats: f.seats, table: show ? f.table : '', seat: show && f.table ? f.seat || 0 : 0, reply: findReply(f), emailHint: maskEmail(f.email)};
 }
 function guestAction(req) {
   const me = req.code ? guestByCode(req.code) : null;
@@ -274,8 +280,14 @@ function guestAction(req) {
     const c = cleanRsvp(req.rsvp, seats);
     c.name = clip(g.name, 120);
     if (!c.attending) return out({ok: false, error: 'Please choose whether you can come.'});
+    if (c.attending === 'Yes' && !c.email && !String(g.email || '')) return out({ok: false, error: 'Please type your email so we can send you the details.'});
     const status = saveRsvp(c);
     markGuest(String(req.rsvp.id), c.attending === 'Yes' ? 'yes' : 'no');
+    // how many are actually coming, so the planner frees any seats they won't use
+    setGuestField(String(req.rsvp.id), 'coming', c.attending === 'Yes' ? c.guests : 0);
+    if (c.email) setGuestField(String(req.rsvp.id), 'email', c.email);
+    const mailTo = c.email || String(g.email || '');
+    if (c.attending === 'Yes' && mailTo) { try { mailDetails(Object.assign({id: String(req.rsvp.id)}, g, {email: mailTo}), c); } catch (e) {} }
     // once they accept, they can see their table and seat straight away
     const show = c.attending === 'Yes' && seatsOpen();
     return out({ok: true, status: status, seats: seats, table: show ? clip(g.table, 40) : '', seat: show && g.table ? parseInt(g.seat, 10) || 0 : 0});
@@ -298,7 +310,7 @@ function findGuest(typed) {
   Object.keys(docs).forEach(id => {
     const g = docs[id]; if (!g || !g.name) return;
     const have = nameWords(g.name);
-    if (want.every(w => have.indexOf(w) >= 0)) hits.push({id: id, name: String(g.name), seats: guestSeats(g), table: clip(g.table, 40), seat: parseInt(g.seat, 10) || 0, rsvp: String(g.rsvp || '')});
+    if (want.every(w => have.indexOf(w) >= 0)) hits.push({id: id, name: String(g.name), seats: guestSeats(g), table: clip(g.table, 40), seat: parseInt(g.seat, 10) || 0, rsvp: String(g.rsvp || ''), email: String(g.email || '')});
   });
   if (hits.length === 1) return hits[0];
   if (hits.length > 1) {
@@ -350,6 +362,127 @@ function savePhoto(p) {
   const file = photoFolder().createFile(Utilities.newBlob(bytes, type, stamp + ' ' + name + '.' + ext));
   file.setDescription('Shared by ' + name);
   return out({ok: true});
+}
+
+// Write one field of a guest on the guest list (adding the column if it's new), so the planner shows it.
+function setGuestField(id, key, value) {
+  const sh = ss().getSheetByName(TABS.guests);
+  if (!sh || sh.getLastRow() < 2) return;
+  const v = sh.getDataRange().getValues();
+  let col = v[0].map(String).indexOf(key);
+  if (col < 0) { col = v[0].length; sh.getRange(1, col + 1).setValue(key).setFontWeight('bold'); }
+  for (let i = 1; i < v.length; i++) {
+    if (String(v[i][0]) === id) { sh.getRange(i + 1, col + 1).setNumberFormat('@').setValue(value); bump(); return; }
+  }
+}
+function maskEmail(e) {
+  const m = /^([^@]+)@(.+)$/.exec(String(e || ''));
+  return m ? m[1].slice(0, 1) + '\u2022\u2022\u2022@' + m[2] : '';
+}
+
+/* ---------------- Emails to guests ----------------
+ * Sent from the Gmail account that owns this script:
+ *  - the invitation details, when a guest accepts and gives an email
+ *  - their table and seat, once the Invite tab's seatingFinal row says yes (and again if it changes)
+ *  - a reminder one month and one week before the wedding
+ * Run setupEmails once from the editor: it allows sending email, starts the daily check at 9 AM,
+ * and sends you a sample so you can see how they look.
+ */
+function setupEmails() {
+  ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'dailyMail') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('dailyMail').timeBased().everyDays(1).atHour(9).inTimezone('Asia/Manila').create();
+  const me = Session.getEffectiveUser().getEmail();
+  const sample = {id: 'sample', name: 'Sample Guest', party: 2, table: '3', seat: 4, code: '', email: me};
+  mailDetails(sample, {attending: 'Yes', guests: 2, who: 'Sample Guest\nPlus One'}, true);
+  Logger.log('Daily emails are on. A sample was sent to ' + me + '. Emails left today: ' + MailApp.getRemainingDailyQuota());
+}
+function mailLog(id) { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('mail:' + id) || '{}'); } catch (e) { return {}; } }
+function mailMark(id, patch) { const p = PropertiesService.getScriptProperties(), v = Object.assign(mailLog(id), patch); p.setProperty('mail:' + id, JSON.stringify(v)); }
+function weddingDate() {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(readSettings().date || ''));
+  return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+}
+function daysToGo() {
+  const w = weddingDate(); if (!w) return null;
+  const t = Utilities.formatDate(new Date(), 'Asia/Manila', 'yyyy-MM-dd').split('-');
+  return Math.round((w - Date.UTC(+t[0], +t[1] - 1, +t[2])) / 86400000);
+}
+function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function tableName(t) { return /^\d+$/.test(String(t)) ? 'Table ' + t : String(t); }
+// "Seat 4", "Seats 4–5" for a couple named together, and each plus one by name when we know it
+function seatLines(g, reply) {
+  const s = parseInt(g.seat, 10) || 0, n = guestSeats(g); if (!g.table || !s) return [];
+  const fam = /\b(family|pamilya|household)\b/i.test(g.name);
+  const named = fam ? n : Math.max(1, Math.min(String(g.name).split(/\s*(?:&|\+|,|\/|\band\b|\bat\b)\s*/i).filter(Boolean).length, n));
+  const used = reply && reply.guests ? Math.min(n, reply.guests) : n, own = Math.min(named, used);
+  const out = [tableName(g.table) + ', ' + (own > 1 ? 'seats ' + s + '\u2013' + (s + own - 1) : 'seat ' + s)];
+  const others = reply && reply.with || [];
+  for (let i = own; i < used; i++) out.push((others[i - own] || 'Your guest') + ': seat ' + (s + i));
+  return out;
+}
+function mailHtml(g, inv, title, intro, parts) {
+  const link = g.code ? SITE_URL + '#' + g.code : SITE_URL;
+  const row = (k, v) => v ? '<tr><td style="padding:6px 14px 6px 0;color:#6b7a70;vertical-align:top;white-space:nowrap">' + esc(k) + '</td><td style="padding:6px 0;color:#17251d">' + v + '</td></tr>' : '';
+  const place = (n, a) => n ? esc(n) + (a ? '<br><span style="color:#6b7a70">' + esc(a) + '</span>' : '') : '';
+  const details = '<table style="border-collapse:collapse;font-size:15px;margin:8px 0 0">' +
+    row('When', esc(inv.date || '') + (inv.time ? ' at ' + esc(inv.time) : '')) +
+    row('Ceremony', place(inv.ceremonyVenue, inv.ceremonyAddress)) +
+    row('Reception', inv.receptionVenue ? place(inv.receptionVenue, inv.receptionAddress) : '') +
+    row('Dress code', esc(inv.dressCode || '')) +
+    (parts.seat && parts.seat.length ? row('Your seat', parts.seat.map(esc).join('<br>')) : '') +
+    '</table>';
+  return '<div style="background:#f3f5f1;padding:24px 12px;font-family:Georgia,serif">' +
+    '<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:14px;padding:28px 24px;border:1px solid #dfe6dd">' +
+    '<p style="margin:0;text-align:center;letter-spacing:.18em;font:600 11px Arial,sans-serif;color:#8a6420;text-transform:uppercase">' + esc(inv.names || '') + '</p>' +
+    '<h1 style="margin:10px 0 14px;text-align:center;font-weight:normal;font-style:italic;font-size:28px;color:#2f5740">' + esc(title) + '</h1>' +
+    '<div style="font:15px/1.6 Arial,sans-serif;color:#17251d">' + intro + details + (parts.extra || '') + '</div>' +
+    '<p style="text-align:center;margin:24px 0 6px"><a href="' + esc(link) + '" style="display:inline-block;background:#2f5740;color:#ffffff;text-decoration:none;padding:12px 26px;border-radius:999px;font:600 15px Arial,sans-serif">Open your invitation</a></p>' +
+    (inv.contact ? '<p style="text-align:center;font:13px Arial,sans-serif;color:#6b7a70;margin:14px 0 0">Questions? ' + esc(inv.contact) + '</p>' : '') +
+    '</div></div>';
+}
+function sendMail(to, subject, html) {
+  if (MailApp.getRemainingDailyQuota() < 1) return false;
+  MailApp.sendEmail({to: to, subject: subject, htmlBody: html, name: readInvite().names || 'Our wedding'});
+  return true;
+}
+// The details, when a guest accepts (once per email address, so changing a reply doesn't send it again)
+function mailDetails(g, c, sample) {
+  const to = String(g.email || ''); if (!to) return;
+  const log = mailLog(g.id);
+  if (!sample && log.details === to) return;
+  const inv = readInvite(), first = String(g.name).split(/\s+/)[0];
+  const reply = {guests: c.guests, with: String(c.who || '').split(/\n+/).map(x => x.trim()).filter(x => x && nameWords(x).join(' ') !== nameWords(g.name).join(' '))};
+  const showSeat = /^(yes|on|true)$/i.test(String(inv.seatingFinal || '').trim());
+  const intro = '<p style="margin:0 0 10px">Dear ' + esc(first) + ',</p><p style="margin:0 0 10px">Thank you for saying yes! We have ' + (c.guests === 1 ? '1 seat' : esc(c.guests) + ' seats') + ' ready for you. Here are the details for the day.</p>';
+  const extra = '<p style="margin:16px 0 0">' + (showSeat ? '' : 'We\u2019ll email you your table and seat once our seating is final. ') + 'We\u2019ll also send a reminder a month and a week before the wedding.</p>';
+  if (sendMail(to, (sample ? '[Sample] ' : '') + 'See you at our wedding, ' + first + '!', mailHtml(g, inv, 'You\u2019re coming!', intro, {seat: showSeat ? seatLines(g, reply) : [], extra: extra})) && !sample)
+    mailMark(g.id, {details: to});
+}
+// Every morning: seat emails once seating is final, and the one-month and one-week reminders.
+function dailyMail() {
+  const inv = readInvite(), days = daysToGo(), docs = readTable(TABS.guests);
+  const seatsFinal = /^(yes|on|true)$/i.test(String(inv.seatingFinal || '').trim());
+  if (days !== null && days < 0) return;
+  for (const id in docs) {
+    if (MailApp.getRemainingDailyQuota() < 2) return;   // the rest go out tomorrow
+    const g = Object.assign({id: id}, docs[id]);
+    if (g.rsvp !== 'yes' || !g.email || !g.name) continue;
+    const log = mailLog(id), reply = findReply(g) || {}, seat = seatLines(g, reply), first = String(g.name).split(/\s+/)[0];
+    const seatKey = seat.join('|');
+    if (seatsFinal && seat.length && log.seat !== seatKey) {
+      const changed = !!log.seat;
+      const intro = '<p style="margin:0 0 10px">Dear ' + esc(first) + ',</p><p style="margin:0 0 10px">' + (changed ? 'Your seat has changed. Here is where you\u2019ll be sitting now.' : 'Our seating is ready, and we\u2019ve saved you a place.') + '</p>';
+      if (sendMail(g.email, changed ? 'Your seat has changed' : 'Your seat at our wedding', mailHtml(g, inv, changed ? 'Your new seat' : 'Your seat', intro, {seat: seat}))) mailMark(id, {seat: seatKey});
+    }
+    if (days !== null && days <= 30 && days > 7 && !log.m30) {
+      const intro = '<p style="margin:0 0 10px">Dear ' + esc(first) + ',</p><p style="margin:0 0 10px">One month to go! We can\u2019t wait to celebrate with you. Here are the details again.</p>';
+      if (sendMail(g.email, 'One month to go!', mailHtml(g, inv, 'One month to go', intro, {seat: seatsFinal ? seat : []}))) mailMark(id, {m30: 1});
+    }
+    if (days !== null && days <= 7 && !log.m7) {
+      const intro = '<p style="margin:0 0 10px">Dear ' + esc(first) + ',</p><p style="margin:0 0 10px">' + (days <= 1 ? 'The day is almost here!' : 'Just one week to go!') + ' We\u2019re so happy you\u2019ll be with us. Here is everything you need for the day.</p>';
+      if (sendMail(g.email, days <= 1 ? 'See you tomorrow!' : 'One week to go!', mailHtml(g, inv, days <= 1 ? 'See you tomorrow' : 'One week to go', intro, {seat: seatsFinal ? seat : []}))) mailMark(id, {m7: 1, m30: 1});
+    }
+  }
 }
 
 // Record the reply on the guest list, so the planner shows it.
