@@ -107,6 +107,7 @@ function doPost(e) {
       writeSettings(req.data.settings);
       ['items', 'suppliers', 'roles', 'guests'].forEach(k => writeTable(TABS[k], req.data[k]));
       if (req.data.extras) writeTable(TABS.extras, req.data.extras);
+      clearInviteCache();
       return out({ok: true, rev: bump()});
     }
     return out({ok: false, error: 'unknown action'});
@@ -116,6 +117,7 @@ function doPost(e) {
 // Edits typed straight into the Sheet bump the revision so the page picks them up.
 function onEdit(e) {
   if (e && e.range && e.range.getSheet().getName() === '_meta') return;
+  clearInviteCache();
   bump();
 }
 
@@ -178,6 +180,16 @@ function longDate(iso) {
   if (d.getUTCMonth() !== +m[2] - 1) return '';
   return Utilities.formatDate(d, 'GMT', 'EEEE, MMMM d, yyyy');
 }
+// The invitation's text is kept for a few minutes so guests' pages answer quickly;
+// editing the Sheet or saving from the planner clears it straight away.
+function inviteCached() {
+  const c = CacheService.getScriptCache(), hit = c.get('invite');
+  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  const v = readInvite();
+  try { c.put('invite', JSON.stringify(v), 300); } catch (e) {}
+  return v;
+}
+function clearInviteCache() { try { CacheService.getScriptCache().remove('invite'); } catch (e) {} }
 function readInvite() {
   const out = {};
   inviteSheet().getDataRange().getValues().slice(1).forEach(r => {
@@ -233,25 +245,26 @@ function guestByCode(code) {
 }
 // What a guest sees about their own invitation; the table only once the couple types yes in the Invite tab's showSeats row.
 function guestInfo(f, inv) {
-  const open = /^(yes|on|open|true)$/i.test(String((inv || readInvite()).showSeats || '').trim());
+  const open = /^(yes|on|open|true)$/i.test(String((inv || inviteCached()).showSeats || '').trim());
   return {id: f.id, name: f.name, seats: f.seats, table: open ? f.table : '', seat: open && f.table ? f.seat || 0 : 0, reply: findReply(f)};
 }
 function guestAction(req) {
   const me = req.code ? guestByCode(req.code) : null;
   if (!me && !samePass(req.passphrase, PASSPHRASE)) return out({ok: false, error: req.code && !req.passphrase ? 'code' : 'passphrase'});
   if (req.action === 'photo') return savePhoto(req.photo || {});
+  // reading needs no lock, so guests never wait behind each other or the planner
+  if (req.action === 'invite') {
+    const inv = inviteCached();
+    return out(me ? {ok: true, invite: inv, guest: guestInfo(me, inv)} : {ok: true, invite: inv});
+  }
+  if (req.action === 'lookup') {
+    const f = findGuest(req.name);
+    if (f.error) return out({ok: false, error: f.error, code: f.code});
+    return out({ok: true, guest: guestInfo(f)});
+  }
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    if (req.action === 'invite') {
-      const inv = readInvite();
-      return out(me ? {ok: true, invite: inv, guest: guestInfo(me, inv)} : {ok: true, invite: inv});
-    }
-    if (req.action === 'lookup') {
-      const f = findGuest(req.name);
-      if (f.error) return out({ok: false, error: f.error, code: f.code});
-      return out({ok: true, guest: guestInfo(f)});
-    }
     // An RSVP must name an invitation from the guest list, and can't use more seats than it has.
     const docs = readTable(TABS.guests), g = docs[String((req.rsvp || {}).id || '')];
     if (!g || !g.name) return out({ok: false, error: 'Please find your invitation first.', code: 'lookup'});

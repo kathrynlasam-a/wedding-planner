@@ -752,15 +752,18 @@ footer .names{font-size:44px;color:var(--ink)}
   }
   /* ---- find your seat ---- */
   function tLabel(t){ return /^\d+$/.test(t) ? "Table " + t : t; }
-  // "Seat 4", or "Seats 4–5" for a party of two
-  function seatText(g){ const s = +g.seat || 0, n = +g.seats || 1; return !s ? "" : n > 1 ? "Seats " + s + "–" + (s + n - 1) : "Seat " + s; }
+  // only the guest's own seat: "Seat 4" (a plus one sits next to them); a couple or family named together gets "Seats 4–5"
+  function seatText(g){
+    const s = +g.seat || 0, n = +g.seats || 1; if (!s) return "";
+    const own = /\b(family|pamilya|household)\b/i.test(g.name) ? n : Math.max(1, Math.min(namedOn(g.name), n));
+    return own > 1 ? "Seats " + s + "–" + (s + own - 1) : "Seat " + s;
+  }
   function showSeat(g){
     const t = String(g.table || "").trim();
     $("s-who").textContent = g.name;
     $("s-table").textContent = t ? tLabel(t) : ""; $("s-table").hidden = !t;
     $("s-seatno").textContent = t ? seatText(g) : ""; $("s-seatno").hidden = !t || !g.seat;
-    $("s-note").textContent = !t ? "Your table hasn’t been assigned yet. Our ushers at the entrance will help you find your seat."
-      : g.seats > 1 ? "Everyone on your invitation sits together, side by side." : "";
+    $("s-note").textContent = !t ? "Your table hasn’t been assigned yet. Our ushers at the entrance will help you find your seat." : "";
     $("seat").hidden = true; $("seat-res").hidden = false;
     if (!$("u-name").value) $("u-name").value = g.name;
   }
