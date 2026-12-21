@@ -163,6 +163,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
 .thanks{text-align:center}
 .who-replied{margin:10px auto 0;padding:8px 12px;max-width:420px;border-radius:10px;background:var(--surface);font-size:14px;color:var(--ink-2)}
 .seat-soon{margin:0;text-align:center;color:var(--ink-2)}
+#s-note{white-space:pre-line;font-size:14px;color:var(--ink-2)}
 .seat-no{margin:0 0 6px;font-size:18px;font-weight:600;letter-spacing:.02em;color:var(--ink)}
 .seat-table{margin:10px 0 4px;font-family:var(--display);font-size:clamp(34px,10vw,48px);line-height:1.1;color:var(--accent)}
 .share-text{margin:0 0 4px;text-align:center;color:var(--ink-2)}
@@ -711,7 +712,7 @@ footer .names{font-size:44px;color:var(--ink)}
     $("who-name").textContent = g.name;
     $("who-seats").textContent = legacy ? "" : n === 1 ? "We have reserved 1 seat for you." : "We have reserved " + n + " seats for you.";
     $("who-seats").hidden = legacy;
-    if (!legacy && g.table) $("who-seats").textContent += " You’re seated at " + tLabel(String(g.table)) + (g.seat ? ", " + seatText(g).toLowerCase() : "") + "." + (plusSeatText(g) ? " " + plusSeatText(g) + "." : "");
+    if (!legacy && g.table) $("who-seats").textContent += " You’re seated at " + tLabel(String(g.table)) + (g.seat ? ", " + seatText(g).toLowerCase() : "") + "." + (plusSeatText(g) ? " " + plusSeatText(g).split("\n").join(", ") + "." : "");
     if (!legacy && !$("u-name").value) $("u-name").value = g.name;
     const box = $("r-count"); box.replaceChildren();
     for (let i = 1; i <= n; i++){ const l = el("label"), r = el("input"); r.type = "radio"; r.name = "cnt"; r.value = i; if (i === n) r.checked = true; l.append(r, document.createTextNode(String(i))); box.append(l); }
@@ -722,6 +723,7 @@ footer .names{font-size:44px;color:var(--ink)}
     showReplied(rp);
     if (rp){
       const a = attEls().find(r => r.value === rp.attending); if (a) a.checked = true;
+      if (rp.with && rp.with.length) $("r-who").value = rp.with.join("\n");
       $("yes-only").hidden = rp.attending !== "yes";
       const c = document.querySelector('input[name="cnt"][value="' + Math.min(rp.guests || n, n) + '"]'); if (rp.guests && c) c.checked = true;
     }
@@ -783,6 +785,9 @@ footer .names{font-size:44px;color:var(--ink)}
     const s = +g.seat || 0, used = g.reply && g.reply.attending === "yes" && g.reply.guests ? g.reply.guests : 0, n = Math.min(+g.seats || 1, used || +g.seats || 1); if (!s) return "";
     const own = /\b(family|pamilya|household)\b/i.test(g.name) ? n : Math.max(1, Math.min(namedOn(g.name), n)), extra = n - own;
     if (extra < 1) return "";
+    // by name when they told us who's coming: "Alyssa Collera: seat 2"
+    const names = (g.reply && g.reply.with || []).filter(Boolean);
+    if (names.length >= extra) return names.slice(0, extra).map((x, i) => x + ": seat " + (s + own + i)).join("\n");
     return extra === 1 ? "Your plus one: seat " + (s + own) : "Your guests: seats " + (s + own) + "–" + (s + n - 1);
   }
   function showSeat(g){
@@ -867,7 +872,9 @@ footer .names{font-size:44px;color:var(--ink)}
       $("rsvp").hidden = true; $("done").hidden = false;
       // if they change it again, start from this reply
       if (!legacy){
-        guest.reply = {attending:att(), guests:att() === "yes" ? count() : 0, date:new Date().toISOString().slice(0, 10)}; showReplied(guest.reply); $("r-msg").placeholder = "Leave blank to keep the message you sent before";
+        const prevWith = guest.reply && guest.reply.with || [];
+        const typed = $("r-who").hidden ? [] : $("r-who").value.split(/\n+/).map(x => x.trim()).filter(x => x && x.toLowerCase() !== guest.name.toLowerCase());
+        guest.reply = {attending:att(), guests:att() === "yes" ? count() : 0, date:new Date().toISOString().slice(0, 10), with:att() === "yes" ? (typed.length ? typed : prevWith) : []}; showReplied(guest.reply); $("r-msg").placeholder = "Leave blank to keep the message you sent before";
         if (j.table !== undefined){ guest.table = j.table || ""; guest.seat = j.seat || 0; }
         seatView(guest);
       }

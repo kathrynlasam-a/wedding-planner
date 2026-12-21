@@ -308,16 +308,18 @@ function findGuest(typed) {
   }
   return {error: 'We couldn\u2019t find that name on our guest list. Please type it as it appears on your invitation, or message us.', code: 'notfound'};
 }
-// A guest's earlier reply, so the invitation can show it: only whether they're coming, how many, and when.
-// Their names, dietary needs and message are never sent back.
+// A guest's earlier reply, so the invitation can show it: whether they're coming, how many, when, and the
+// names of the people they're bringing (so their seats can be shown). Their dietary needs and message are never sent back.
 function findReply(g) {
   const sh = ss().getSheetByName('RSVPs');
   if (sh && sh.getLastRow() > 1) {
-    const v = sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues(), name = String(g.name).trim().toLowerCase();
+    const v = sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues(), name = String(g.name).trim().toLowerCase();
     for (let i = v.length - 1; i >= 0; i--) {
       if (String(v[i][1]).trim().toLowerCase() !== name) continue;
       const yes = String(v[i][2]) === 'Yes';
-      return {attending: yes ? 'yes' : 'no', guests: yes ? (parseInt(v[i][3], 10) || 1) : 0, date: String(v[i][0]).slice(0, 10)};
+      const own = nameWords(g.name).join(' ');
+      const others = yes ? String(v[i][4] || '').split(/\n+/).map(x => clip(x, 80)).filter(x => x && nameWords(x).join(' ') !== own).slice(0, 19) : [];
+      return {attending: yes ? 'yes' : 'no', guests: yes ? (parseInt(v[i][3], 10) || 1) : 0, date: String(v[i][0]).slice(0, 10), with: others};
     }
   }
   // marked in the planner without an RSVP from the invitation
