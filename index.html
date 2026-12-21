@@ -660,6 +660,11 @@ footer .names{font-size:44px;color:var(--ink)}
       show(j.invite || {});
       // their own invitation, from a personal link or the name they found last time
       if (j.guest) welcome(j.guest);
+      else if (code && code === fromLink){
+        // a personal link that doesn't match anyone (mistyped, or the guest was removed): say so, and let them search instead
+        code = ""; store.del("inv-code");
+        $("f-err").textContent = "We couldn’t find the invitation for this link. Please type your name below.";
+      }
       else if (store.get("inv-me")){
         try { const k = await call({action:"lookup", passphrase:pass, name:store.get("inv-me")}); legacy = false; welcome(k.guest); } catch (x) { store.del("inv-me"); }
       }
