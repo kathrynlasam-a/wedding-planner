@@ -711,7 +711,7 @@ footer .names{font-size:44px;color:var(--ink)}
     $("who-name").textContent = g.name;
     $("who-seats").textContent = legacy ? "" : n === 1 ? "We have reserved 1 seat for you." : "We have reserved " + n + " seats for you.";
     $("who-seats").hidden = legacy;
-    if (!legacy && g.table) $("who-seats").textContent += " You’re seated at " + tLabel(String(g.table)) + (g.seat ? ", " + seatText(g).toLowerCase() : "") + ".";
+    if (!legacy && g.table) $("who-seats").textContent += " You’re seated at " + tLabel(String(g.table)) + (g.seat ? ", " + seatText(g).toLowerCase() : "") + "." + (plusSeatText(g) ? " " + plusSeatText(g) + "." : "");
     if (!legacy && !$("u-name").value) $("u-name").value = g.name;
     const box = $("r-count"); box.replaceChildren();
     for (let i = 1; i <= n; i++){ const l = el("label"), r = el("input"); r.type = "radio"; r.name = "cnt"; r.value = i; if (i === n) r.checked = true; l.append(r, document.createTextNode(String(i))); box.append(l); }
@@ -777,12 +777,20 @@ footer .names{font-size:44px;color:var(--ink)}
     const own = /\b(family|pamilya|household)\b/i.test(g.name) ? n : Math.max(1, Math.min(namedOn(g.name), n));
     return own > 1 ? "Seats " + s + "–" + (s + own - 1) : "Seat " + s;
   }
+  // the people they bring sit right after them: "Your plus one: seat 2"
+  function plusSeatText(g){
+    // only the seats they said they'll use in their reply
+    const s = +g.seat || 0, used = g.reply && g.reply.attending === "yes" && g.reply.guests ? g.reply.guests : 0, n = Math.min(+g.seats || 1, used || +g.seats || 1); if (!s) return "";
+    const own = /\b(family|pamilya|household)\b/i.test(g.name) ? n : Math.max(1, Math.min(namedOn(g.name), n)), extra = n - own;
+    if (extra < 1) return "";
+    return extra === 1 ? "Your plus one: seat " + (s + own) : "Your guests: seats " + (s + own) + "–" + (s + n - 1);
+  }
   function showSeat(g){
     const t = String(g.table || "").trim();
     $("s-who").textContent = g.name;
     $("s-table").textContent = t ? tLabel(t) : ""; $("s-table").hidden = !t;
     $("s-seatno").textContent = t ? seatText(g) : ""; $("s-seatno").hidden = !t || !g.seat;
-    $("s-note").textContent = !t ? "Your seat hasn’t been assigned yet. Please check back a few days before the wedding, or on the day itself." : "";
+    $("s-note").textContent = !t ? "Your seat hasn’t been assigned yet. Please check back a few days before the wedding, or on the day itself." : plusSeatText(g);
     $("seat").hidden = true; $("seat-res").hidden = false;
     if (!$("u-name").value) $("u-name").value = g.name;
   }
