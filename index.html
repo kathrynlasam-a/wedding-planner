@@ -344,6 +344,7 @@ footer .names{font-size:44px;color:var(--ink)}
         <h3>Thank you</h3>
         <p id="done-msg"></p>
         <button class="btn ghost block" type="button" id="edit-btn">Change my reply</button>
+        <button type="button" class="linkbtn" id="other-btn" style="margin-top:12px">Reply for someone else</button>
       </div>
     </div>
   </section>
@@ -668,6 +669,10 @@ footer .names{font-size:44px;color:var(--ink)}
   $("r-count").addEventListener("change", showWho);
   attEls().forEach(r => r.addEventListener("change", () => { $("yes-only").hidden = att() !== "yes"; }));
   function startReply(g){
+    if (!guest || guest.id !== g.id || legacy){
+      attEls().forEach(r => { r.checked = false; }); $("yes-only").hidden = true;
+      $("r-who").value = ""; $("r-diet").value = ""; $("r-msg").value = ""; $("r-err").textContent = "";
+    }
     guest = g; const n = legacy ? 10 : g.seats;
     $("who-name").textContent = g.name;
     $("who-seats").textContent = legacy ? "" : n === 1 ? "We have reserved 1 seat for you." : "We have reserved " + n + " seats for you.";
@@ -768,7 +773,9 @@ footer .names{font-size:44px;color:var(--ink)}
     upFiles = []; $("u-files").value = ""; $("u-pick-t").textContent = "Choose more photos"; $("u-picked").textContent = "You can choose several at once.";
   });
 
-  $("not-me").addEventListener("click", () => { guest = null; $("rsvp").hidden = true; $("find").hidden = false; $("f-name").focus(); });
+  // back to the name search, for another invitation
+  function searchAgain(){ guest = null; $("rsvp").hidden = true; $("done").hidden = true; $("find").hidden = false; $("f-err").textContent = ""; $("f-name").value = ""; $("f-name").focus(); }
+  $("not-me").addEventListener("click", searchAgain);
 
   $("rsvp").addEventListener("submit", async e => {
     e.preventDefault();
@@ -791,6 +798,7 @@ footer .names{font-size:44px;color:var(--ink)}
     btn.disabled = false; btn.textContent = "Send RSVP";
   });
   $("edit-btn").addEventListener("click", () => { $("done").hidden = true; $("rsvp").hidden = false; });
+  $("other-btn").addEventListener("click", searchAgain);
 })();
 </script>
 </body>
