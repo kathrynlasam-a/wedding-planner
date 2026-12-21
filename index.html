@@ -358,19 +358,16 @@ footer .names{font-size:44px;color:var(--ink)}
     <div class="orn" aria-hidden="true"><span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="3.5" r="1.5"/><circle cx="12" cy="20.5" r="1.5"/><circle cx="3.5" cy="12" r="1.5"/><circle cx="20.5" cy="12" r="1.5"/></svg><span></span></div>
     <div class="card rsvp-card">
       <p class="seat-soon" id="seat-soon" hidden>Your table and seat will be posted here closer to the wedding day. Please check back then.</p>
-      <form id="seat" novalidate>
-        <label for="s-name">Type your first and last name</label>
-        <input id="s-name" type="text" maxlength="120" autocomplete="name" placeholder="e.g. Maria Santos" required>
-        <p id="s-err" class="err" role="alert"></p>
-        <button class="btn block" type="submit" id="s-btn">Find my seat</button>
-      </form>
+      <div id="seat" class="seat-need" hidden>
+        <p class="seat-soon">Find your invitation in the RSVP above, and your table and seat will show here.</p>
+        <a class="btn ghost block" href="#rsvp-sec" style="margin-top:14px">Go to RSVP</a>
+      </div>
       <div id="seat-res" class="who-box seat-res" hidden aria-live="polite">
         <p class="small" style="margin:0">Seat for</p>
         <p class="who-name" id="s-who"></p>
         <p class="seat-table" id="s-table"></p>
         <p class="seat-no" id="s-seatno" hidden></p>
         <p class="small" id="s-note"></p>
-        <button type="button" class="linkbtn" id="s-again">Look up someone else</button>
       </div>
     </div>
   </section>
@@ -771,23 +768,10 @@ footer .names{font-size:44px;color:var(--ink)}
     $("s-who").textContent = g.name;
     $("s-table").textContent = t ? tLabel(t) : ""; $("s-table").hidden = !t;
     $("s-seatno").textContent = t ? seatText(g) : ""; $("s-seatno").hidden = !t || !g.seat;
-    $("s-note").textContent = !t ? "Your table hasn’t been assigned yet. Our ushers at the entrance will help you find your seat." : "";
+    $("s-note").textContent = !t ? "Your seat hasn’t been assigned yet. Please check back a few days before the wedding, or on the day itself." : "";
     $("seat").hidden = true; $("seat-res").hidden = false;
     if (!$("u-name").value) $("u-name").value = g.name;
   }
-  $("seat").addEventListener("submit", async e => {
-    e.preventDefault();
-    const err = $("s-err"), btn = $("s-btn"); err.textContent = "";
-    const name = $("s-name").value.trim();
-    if (!name){ err.textContent = "Please type your name."; $("s-name").focus(); return; }
-    btn.disabled = true; btn.textContent = "Searching…";
-    try {
-      const j = await call({action:"lookup", passphrase:pass, name});
-      showSeat(j.guest);
-    } catch (x) { err.textContent = x.message; }
-    btn.disabled = false; btn.textContent = "Find my seat";
-  });
-  $("s-again").addEventListener("click", () => { $("seat-res").hidden = true; $("seat").hidden = false; $("s-name").value = ""; $("s-name").focus(); });
 
   /* ---- sharing photos: each one is made smaller on the guest's phone, then sent one at a time ---- */
   let upFiles = [];
@@ -839,7 +823,8 @@ footer .names{font-size:44px;color:var(--ink)}
   });
 
   // back to the name search, for another invitation
-  function searchAgain(forget){ if (forget === true) store.del("inv-me"); guest = null; $("rsvp").hidden = true; $("done").hidden = true; $("find").hidden = false; $("f-err").textContent = ""; $("f-name").value = ""; $("f-name").focus(); }
+  function searchAgain(forget){ if (forget === true) store.del("inv-me"); guest = null;
+    if (seatsOpen){ $("seat-res").hidden = true; $("seat").hidden = false; } $("rsvp").hidden = true; $("done").hidden = true; $("find").hidden = false; $("f-err").textContent = ""; $("f-name").value = ""; $("f-name").focus(); }
   $("not-me").addEventListener("click", () => searchAgain(true));
 
   $("rsvp").addEventListener("submit", async e => {
