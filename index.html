@@ -423,6 +423,8 @@ footer .names{font-size:44px;color:var(--ink)}
   const CODE_RE = /^(?:[a-z0-9]{1,12}-)?[2-9a-hjkmnp-z]{6}$/;
   const fromLink = decodeURIComponent(location.hash.slice(1)).trim().toLowerCase();
   let code = CODE_RE.test(fromLink) && !document.getElementById(fromLink) ? fromLink : store.get("inv-code");
+  // a personal link opened in a tab that already shows the invitation: load it fresh for that guest
+  window.addEventListener("hashchange", () => { const h = decodeURIComponent(location.hash.slice(1)).trim().toLowerCase(); if (CODE_RE.test(h) && !document.getElementById(h)) location.reload(); });
 
   async function call(payload){
     if (!API) throw new Error("This invitation isn’t connected yet. Please check back soon.");
