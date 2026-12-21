@@ -439,7 +439,6 @@ function mailHtml(g, inv, title, intro, parts) {
     '<h1 style="margin:10px 0 14px;text-align:center;font-weight:normal;font-style:italic;font-size:28px;color:#2f5740">' + esc(title) + '</h1>' +
     '<div style="font:15px/1.6 Arial,sans-serif;color:#17251d">' + intro + details + (parts.extra || '') + '</div>' +
     '<p style="text-align:center;margin:24px 0 6px"><a href="' + esc(link) + '" style="display:inline-block;background:#2f5740;color:#ffffff;text-decoration:none;padding:12px 26px;border-radius:999px;font:600 15px Arial,sans-serif">Open your invitation</a></p>' +
-    (g.code ? '<p style="text-align:center;font:13px Arial,sans-serif;color:#6b7a70;margin:8px 0 0">Your personal link: <a href="' + esc(link) + '" style="color:#2f5740">' + esc(link.replace(/^https?:\/\//, '')) + '</a></p>' : '') +
     (inv.contact ? '<p style="text-align:center;font:13px Arial,sans-serif;color:#6b7a70;margin:14px 0 0">Questions? ' + esc(inv.contact) + '</p>' : '') +
     '</div></div>';
 }
