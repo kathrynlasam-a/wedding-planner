@@ -690,8 +690,9 @@ footer .names{font-size:44px;color:var(--ink)}
   const namesKnown = () => !legacy && !!guest && !isFamily() && count() === guest.seats && namedOn(guest.name) === count();
   // plus ones: everyone named on the invitation is coming (one named guest, or every seat used), so only the people they bring are asked for
   const plusOnes = () => { if (legacy || !guest || isFamily()) return 0; const n = namedOn(guest.name); return (n === 1 || count() === guest.seats) && n < count() ? count() - n : 0; };
-  // using fewer seats than reserved (1 of 2): they say who's coming
-  const askWho = () => !legacy && !!guest && count() < guest.seats && !plusOnes();
+  // a couple or family using fewer seats than reserved (1 of 2) says who's coming;
+  // one guest with a plus one who comes alone needs no names, since it's them
+  const askWho = () => !legacy && !!guest && count() < guest.seats && !plusOnes() && (isFamily() || namedOn(guest.name) > 1);
   function showWho(){
     const ask = askWho(), skip = !ask && (count() < 2 || namesKnown()), l = document.querySelector('label[for="r-who"]'), extra = plusOnes();
     $("r-who").hidden = l.hidden = skip;
@@ -699,8 +700,6 @@ footer .names{font-size:44px;color:var(--ink)}
     const keep = guest && guest.reply && guest.reply.attending === "yes" && count() <= (guest.reply.guests || 0);
     $("r-who").placeholder = keep ? "Leave blank to keep the names you sent before" : (extra === 1 || (ask && count() === 1)) ? "First and last name" : "One name per line, so we can prepare your seats";
     $("r-who").rows = (extra === 1 || (ask && count() === 1)) ? 1 : 3;
-    // one person invited by name, using one seat: it's them, so their name is filled in
-    if (ask && count() === 1 && namedOn(guest.name) === 1 && !$("r-who").value.trim()) $("r-who").value = guest.name;
   }
   $("r-count").addEventListener("change", showWho);
   attEls().forEach(r => r.addEventListener("change", () => { $("yes-only").hidden = att() !== "yes"; }));
