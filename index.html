@@ -162,6 +162,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
 .seg.nums{grid-template-columns:repeat(auto-fill,minmax(56px,1fr))}
 .thanks{text-align:center}
 .who-replied{margin:10px auto 0;padding:8px 12px;max-width:420px;border-radius:10px;background:var(--surface);font-size:14px;color:var(--ink-2)}
+.seat-soon{margin:0;text-align:center;color:var(--ink-2)}
 .seat-no{margin:0 0 6px;font-size:18px;font-weight:600;letter-spacing:.02em;color:var(--ink)}
 .seat-table{margin:10px 0 4px;font-family:var(--display);font-size:clamp(34px,10vw,48px);line-height:1.1;color:var(--accent)}
 .share-text{margin:0 0 4px;text-align:center;color:var(--ink-2)}
@@ -352,10 +353,11 @@ footer .names{font-size:44px;color:var(--ink)}
     </div>
   </section>
 
-  <section class="sec" id="seat-sec" data-nav="Your seat" hidden>
+  <section class="sec" id="seat-sec" data-nav="Your seat">
     <h2 class="sec-h">Find your seat</h2>
     <div class="orn" aria-hidden="true"><span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="3.5" r="1.5"/><circle cx="12" cy="20.5" r="1.5"/><circle cx="3.5" cy="12" r="1.5"/><circle cx="20.5" cy="12" r="1.5"/></svg><span></span></div>
     <div class="card rsvp-card">
+      <p class="seat-soon" id="seat-soon" hidden>Your table and seat will be posted here closer to the wedding day. Please check back then.</p>
       <form id="seat" novalidate>
         <label for="s-name">Type your first and last name</label>
         <input id="s-name" type="text" maxlength="120" autocomplete="name" placeholder="e.g. Maria Santos" required>
@@ -416,7 +418,7 @@ footer .names{font-size:44px;color:var(--ink)}
   // the passphrase and a personal link's code are remembered on this device, so coming back opens the invitation straight away
   const store = {get:k => { try { return localStorage.getItem(k) || sessionStorage.getItem(k) || ""; } catch (e) { return ""; } },
     set:(k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del:k => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) {} }};
-  let pass = store.get("inv-pass");
+  let pass = store.get("inv-pass"), seatsOpen = false;
   // a personal link looks like markandkathryn.com/#kirei-7k2qhx
   const CODE_RE = /^(?:[a-z0-9]{1,12}-)?[2-9a-hjkmnp-z]{6}$/;
   const fromLink = decodeURIComponent(location.hash.slice(1)).trim().toLowerCase();
@@ -632,7 +634,9 @@ footer .names{font-size:44px;color:var(--ink)}
 
     // seats show once the couple types yes in the Invite tab's showSeats row; photo sharing is on unless photoUploads is no
     const on = v => /^(yes|on|open|true)$/i.test(String(v || "").trim());
-    $("seat-sec").hidden = !on(inv.showSeats);
+    // the section is always there; until the couple types yes in showSeats it only says seats come later
+    seatsOpen = on(inv.showSeats);
+    $("seat-soon").hidden = seatsOpen; $("seat").hidden = !seatsOpen; $("seat-res").hidden = true;
     $("share-sec").hidden = /^(no|off|false)$/i.test(String(inv.photoUploads || "").trim());
     $("share-text").textContent = inv.shareText || "Took pictures with us? We would love to see them. Send them here and they come straight to us.";
 
@@ -744,7 +748,7 @@ footer .names{font-size:44px;color:var(--ink)}
     if (!g || !g.id) return;
     legacy = false; startReply(g);
     $("f-name").value = "";
-    if (!$("seat-sec").hidden) showSeat(g);
+    if (seatsOpen) showSeat(g);
   }
   /* ---- find your seat ---- */
   function tLabel(t){ return /^\d+$/.test(t) ? "Table " + t : t; }
