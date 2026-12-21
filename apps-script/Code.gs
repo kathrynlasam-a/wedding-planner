@@ -193,7 +193,27 @@ function inviteCached() {
   try { c.put('invite', JSON.stringify(v), 300); } catch (e) {}
   return v;
 }
-function clearInviteCache() { try { CacheService.getScriptCache().remove('invite'); } catch (e) {} }
+function clearInviteCache() { try { CacheService.getScriptCache().removeAll(['invite', 'guests', 'replies']); } catch (e) {} }
+// The guest list and the replies are kept for a few minutes too, so finding a name is quick.
+function cachedJson(key, make) {
+  const c = CacheService.getScriptCache(), hit = c.get(key);
+  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  const v = make();
+  try { const t = JSON.stringify(v); if (t.length < 95000) c.put(key, t, 300); } catch (e) {}
+  return v;
+}
+function guestDocs() { return cachedJson('guests', () => readTable(TABS.guests)); }
+function clearGuestCache() { try { CacheService.getScriptCache().removeAll(['guests', 'replies']); } catch (e) {} }
+// the newest reply for each name on the RSVPs tab
+function replyMap() {
+  return cachedJson('replies', () => {
+    const sh = ss().getSheetByName('RSVPs'), map = {};
+    if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues().forEach(r => {
+      const k = String(r[1]).trim().toLowerCase(); if (k) map[k] = [String(r[0]).slice(0, 10), String(r[2]), String(r[3]), String(r[4] || '')];
+    });
+    return map;
+  });
+}
 function readInvite() {
   const out = {};
   inviteSheet().getDataRange().getValues().slice(1).forEach(r => {
@@ -236,13 +256,14 @@ function saveRsvp(c) {
   const r = sh.getRange(target, 1, 1, row.length);
   r.setNumberFormat('@');
   r.setValues([row]);
+  clearGuestCache();
   return target > last ? 'new' : 'updated';
 }
 // A personal invitation link carries the guest's code (kirei-7k2qhx); it works in place of the passphrase.
 function guestByCode(code) {
   code = String(code || '').trim().toLowerCase();
   if (!/^[a-z0-9-]{6,40}$/.test(code)) return null;
-  const docs = readTable(TABS.guests);
+  const docs = guestDocs();
   for (const id in docs) {
     const g = docs[id];
     if (g && g.name && String(g.code || '').toLowerCase() === code) return {id: id, name: String(g.name), seats: guestSeats(g), table: clip(g.table, 40), seat: parseInt(g.seat, 10) || 0, rsvp: String(g.rsvp || ''), email: String(g.email || '')};
@@ -306,7 +327,7 @@ function guestSeats(g) { const n = parseInt(g.party, 10); return n >= 1 && n <= 
 function findGuest(typed) {
   const want = nameWords(typed);
   if (want.length < 2) return {error: 'Please type your first and last name.', code: 'short'};
-  const docs = readTable(TABS.guests), hits = [];
+  const docs = guestDocs(), hits = [];
   Object.keys(docs).forEach(id => {
     const g = docs[id]; if (!g || !g.name) return;
     const have = nameWords(g.name);
@@ -323,16 +344,11 @@ function findGuest(typed) {
 // A guest's earlier reply, so the invitation can show it: whether they're coming, how many, when, and the
 // names of the people they're bringing (so their seats can be shown). Their dietary needs and message are never sent back.
 function findReply(g) {
-  const sh = ss().getSheetByName('RSVPs');
-  if (sh && sh.getLastRow() > 1) {
-    const v = sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues(), name = String(g.name).trim().toLowerCase();
-    for (let i = v.length - 1; i >= 0; i--) {
-      if (String(v[i][1]).trim().toLowerCase() !== name) continue;
-      const yes = String(v[i][2]) === 'Yes';
-      const own = nameWords(g.name).join(' ');
-      const others = yes ? String(v[i][4] || '').split(/\n+/).map(x => clip(x, 80)).filter(x => x && nameWords(x).join(' ') !== own).slice(0, 19) : [];
-      return {attending: yes ? 'yes' : 'no', guests: yes ? (parseInt(v[i][3], 10) || 1) : 0, date: String(v[i][0]).slice(0, 10), with: others};
-    }
+  const r = replyMap()[String(g.name).trim().toLowerCase()];
+  if (r) {
+    const yes = r[1] === 'Yes', own = nameWords(g.name).join(' ');
+    const others = yes ? r[3].split(/\n+/).map(x => clip(x, 80)).filter(x => x && nameWords(x).join(' ') !== own).slice(0, 19) : [];
+    return {attending: yes ? 'yes' : 'no', guests: yes ? (parseInt(r[2], 10) || 1) : 0, date: r[0], with: others};
   }
   // marked in the planner without an RSVP from the invitation
   if (g.rsvp === 'yes' || g.rsvp === 'no') return {attending: g.rsvp, guests: 0, date: ''};
@@ -372,7 +388,7 @@ function setGuestField(id, key, value) {
   let col = v[0].map(String).indexOf(key);
   if (col < 0) { col = v[0].length; sh.getRange(1, col + 1).setValue(key).setFontWeight('bold'); }
   for (let i = 1; i < v.length; i++) {
-    if (String(v[i][0]) === id) { sh.getRange(i + 1, col + 1).setNumberFormat('@').setValue(value); bump(); return; }
+    if (String(v[i][0]) === id) { sh.getRange(i + 1, col + 1).setNumberFormat('@').setValue(value); clearGuestCache(); bump(); return; }
   }
 }
 function maskEmail(e) {
@@ -494,6 +510,6 @@ function markGuest(id, rsvp) {
   const v = sh.getDataRange().getValues(), col = v[0].map(String).indexOf('rsvp');
   if (col < 0) return;
   for (let i = 1; i < v.length; i++) {
-    if (String(v[i][0]) === id) { sh.getRange(i + 1, col + 1).setNumberFormat('@').setValue(rsvp); bump(); return; }
+    if (String(v[i][0]) === id) { sh.getRange(i + 1, col + 1).setNumberFormat('@').setValue(rsvp); clearGuestCache(); bump(); return; }
   }
 }
