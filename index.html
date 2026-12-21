@@ -161,6 +161,15 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
 .linkbtn{margin-top:6px;border:0;background:none;color:var(--accent);font:inherit;font-size:13px;font-weight:600;text-decoration:underline;cursor:pointer;padding:2px}
 .seg.nums{grid-template-columns:repeat(auto-fill,minmax(56px,1fr))}
 .thanks{text-align:center}
+.seat-table{margin:10px 0 4px;font-family:var(--display);font-size:clamp(34px,10vw,48px);line-height:1.1;color:var(--accent)}
+.share-text{margin:0 0 4px;text-align:center;color:var(--ink-2)}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.pick{display:flex;align-items:center;justify-content:center;margin:0;padding:16px;border:1.5px dashed var(--line);border-radius:12px;color:var(--accent);font-size:15px;font-weight:600;cursor:pointer;text-align:center}
+.pick:hover,#u-files:focus-visible+.pick{border-color:var(--accent)}
+.u-bar{height:8px;margin:14px 0 0;border-radius:99px;background:var(--accent-soft);overflow:hidden}
+.u-bar span{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.u-status{margin:8px 0 0;font-size:14px;text-align:center;color:var(--ink-2)}
+.u-status:empty{display:none}
 .thanks h3{font-family:var(--display);font-style:italic;font-weight:500;font-size:30px;margin:0 0 8px}
 footer{text-align:center;padding:56px 16px max(40px,env(safe-area-inset-bottom));color:var(--muted);font-size:14px}
 footer .names{font-size:44px;color:var(--ink)}
@@ -336,6 +345,45 @@ footer .names{font-size:44px;color:var(--ink)}
         <p id="done-msg"></p>
         <button class="btn ghost block" type="button" id="edit-btn">Change my reply</button>
       </div>
+    </div>
+  </section>
+
+  <section class="sec" id="seat-sec" data-nav="Your seat" hidden>
+    <h2 class="sec-h">Find your seat</h2>
+    <div class="orn" aria-hidden="true"><span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="3.5" r="1.5"/><circle cx="12" cy="20.5" r="1.5"/><circle cx="3.5" cy="12" r="1.5"/><circle cx="20.5" cy="12" r="1.5"/></svg><span></span></div>
+    <div class="card rsvp-card">
+      <form id="seat" novalidate>
+        <label for="s-name">Type your first and last name</label>
+        <input id="s-name" type="text" maxlength="120" autocomplete="name" placeholder="e.g. Maria Santos" required>
+        <p id="s-err" class="err" role="alert"></p>
+        <button class="btn block" type="submit" id="s-btn">Find my seat</button>
+      </form>
+      <div id="seat-res" class="who-box seat-res" hidden aria-live="polite">
+        <p class="small" style="margin:0">Seat for</p>
+        <p class="who-name" id="s-who"></p>
+        <p class="seat-table" id="s-table"></p>
+        <p class="small" id="s-note"></p>
+        <button type="button" class="linkbtn" id="s-again">Look up someone else</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="share-sec" data-nav="Share photos" hidden>
+    <h2 class="sec-h">Share your photos</h2>
+    <div class="orn" aria-hidden="true"><span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span></span></div>
+    <div class="card rsvp-card">
+      <p class="share-text" id="share-text"></p>
+      <form id="up" novalidate>
+        <label for="u-name">Your name</label>
+        <input id="u-name" type="text" maxlength="80" autocomplete="name" placeholder="So we know who to thank" required>
+        <input id="u-files" class="vh" type="file" accept="image/*" multiple>
+        <label class="pick" for="u-files" style="margin-top:16px"><span id="u-pick-t">Choose photos</span></label>
+        <p class="hint" id="u-picked">You can choose several at once.</p>
+        <div class="u-bar" id="u-bar" hidden><span id="u-fill"></span></div>
+        <p class="u-status" id="u-status" aria-live="polite"></p>
+        <p id="u-err" class="err" role="alert"></p>
+        <button class="btn block" type="submit" id="u-btn">Send photos</button>
+      </form>
     </div>
   </section>
 
@@ -567,6 +615,12 @@ footer .names{font-size:44px;color:var(--ink)}
     $("hashtag").textContent = inv.hashtag ? (inv.hashtag.startsWith("#") ? inv.hashtag : "#" + inv.hashtag) : ""; $("hashtag").hidden = !inv.hashtag;
     $("i-rsvpby").textContent = inv.rsvpBy ? "Please reply by " + inv.rsvpBy + "." : "";
 
+    // seats show once the couple types yes in the Invite tab's showSeats row; photo sharing is on unless photoUploads is no
+    const on = v => /^(yes|on|open|true)$/i.test(String(v || "").trim());
+    $("seat-sec").hidden = !on(inv.showSeats);
+    $("share-sec").hidden = /^(no|off|false)$/i.test(String(inv.photoUploads || "").trim());
+    $("share-text").textContent = inv.shareText || "Took pictures with us? We would love to see them. Send them here and they come straight to us.";
+
     // nav from the sections that have content
     const nav = $("nav"); nav.replaceChildren();
     for (const s of document.querySelectorAll("#site section[data-nav]")) if (!s.hidden){ const li = el("li"), a = el("a", null, s.dataset.nav); a.href = "#" + s.id; li.append(a); nav.append(li); }
@@ -618,6 +672,8 @@ footer .names{font-size:44px;color:var(--ink)}
     $("who-name").textContent = g.name;
     $("who-seats").textContent = legacy ? "" : n === 1 ? "We have reserved 1 seat for you." : "We have reserved " + n + " seats for you.";
     $("who-seats").hidden = legacy;
+    if (!legacy && g.table) $("who-seats").textContent += " You’re seated at " + tLabel(String(g.table)) + ".";
+    if (!legacy && !$("u-name").value) $("u-name").value = g.name;
     const box = $("r-count"); box.replaceChildren();
     for (let i = 1; i <= n; i++){ const l = el("label"), r = el("input"); r.type = "radio"; r.name = "cnt"; r.value = i; if (i === n) r.checked = true; l.append(r, document.createTextNode(String(i))); box.append(l); }
     $("r-count-l").textContent = legacy ? "How many people in your group, including you?" : "How many of your " + n + " seats will you use?";
@@ -642,6 +698,76 @@ footer .names{font-size:44px;color:var(--ink)}
     }
     btn.disabled = false; btn.textContent = "Find my invitation";
   });
+  /* ---- find your seat ---- */
+  function tLabel(t){ return /^\d+$/.test(t) ? "Table " + t : t; }
+  $("seat").addEventListener("submit", async e => {
+    e.preventDefault();
+    const err = $("s-err"), btn = $("s-btn"); err.textContent = "";
+    const name = $("s-name").value.trim();
+    if (!name){ err.textContent = "Please type your name."; $("s-name").focus(); return; }
+    btn.disabled = true; btn.textContent = "Searching…";
+    try {
+      const j = await call({action:"lookup", passphrase:pass, name}), g = j.guest, t = String(g.table || "").trim();
+      $("s-who").textContent = g.name;
+      $("s-table").textContent = t ? tLabel(t) : ""; $("s-table").hidden = !t;
+      $("s-note").textContent = !t ? "Your table hasn’t been assigned yet. Our ushers at the entrance will help you find your seat."
+        : g.seats > 1 ? "Everyone on your invitation sits here together." : "";
+      $("seat").hidden = true; $("seat-res").hidden = false;
+      if (!$("u-name").value) $("u-name").value = g.name;
+    } catch (x) { err.textContent = x.message; }
+    btn.disabled = false; btn.textContent = "Find my seat";
+  });
+  $("s-again").addEventListener("click", () => { $("seat-res").hidden = true; $("seat").hidden = false; $("s-name").value = ""; $("s-name").focus(); });
+
+  /* ---- sharing photos: each one is made smaller on the guest's phone, then sent one at a time ---- */
+  let upFiles = [];
+  const isPhoto = f => /^image\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp|gif)$/i.test(f.name);
+  $("u-files").addEventListener("change", () => {
+    upFiles = [...$("u-files").files].filter(isPhoto);
+    $("u-pick-t").textContent = !upFiles.length ? "Choose photos" : upFiles.length === 1 ? "1 photo chosen" : upFiles.length + " photos chosen";
+    $("u-picked").textContent = upFiles.length ? "Tap above to choose different photos." : "You can choose several at once.";
+    $("u-err").textContent = ""; $("u-status").textContent = ""; $("u-bar").hidden = true;
+  });
+  const typeOf = f => f.type || ({heic:"image/heic", heif:"image/heif", png:"image/png", webp:"image/webp", gif:"image/gif"})[(f.name.split(".").pop() || "").toLowerCase()] || "image/jpeg";
+  async function shrink(file){
+    if (/gif$/i.test(file.type)) return {type:file.type, blob:file};
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image(); img.src = url; await img.decode();
+      const k = Math.min(1, 2560 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.88));
+      if (blob && blob.size) return {type:"image/jpeg", blob};
+    } catch (e) { /* a format this browser can't open (like HEIC on some phones): send it as it is */ }
+    finally { URL.revokeObjectURL(url); }
+    return {type:typeOf(file), blob:file};
+  }
+  const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = no; r.readAsDataURL(blob); });
+  $("up").addEventListener("submit", async e => {
+    e.preventDefault();
+    const err = $("u-err"), btn = $("u-btn"), st = $("u-status"); err.textContent = ""; st.textContent = "";
+    const name = $("u-name").value.trim();
+    if (!name){ err.textContent = "Please type your name."; $("u-name").focus(); return; }
+    if (!upFiles.length){ err.textContent = "Please choose at least one photo."; return; }
+    btn.disabled = true; $("u-files").disabled = true; $("u-bar").hidden = false; $("u-fill").style.width = "0";
+    let sent = 0, failed = 0, lastErr = "";
+    for (let i = 0; i < upFiles.length; i++){
+      st.textContent = "Sending photo " + (i + 1) + " of " + upFiles.length + "…";
+      try {
+        const {type, blob} = await shrink(upFiles[i]);
+        if (blob.size > 20 * 1024 * 1024) throw new Error("One photo is too large to send.");
+        await call({action:"photo", passphrase:pass, photo:{name, type, data:await b64(blob)}});
+        sent++;
+      } catch (x) { failed++; lastErr = x.message; }
+      $("u-fill").style.width = Math.round((i + 1) / upFiles.length * 100) + "%";
+    }
+    btn.disabled = false; $("u-files").disabled = false;
+    st.textContent = sent ? "Thank you, " + name.split(/\s+/)[0] + "! " + (sent === 1 ? "1 photo" : sent + " photos") + " sent." : "";
+    if (failed) err.textContent = (failed === 1 ? "1 photo" : failed + " photos") + " didn’t go through. " + lastErr;
+    upFiles = []; $("u-files").value = ""; $("u-pick-t").textContent = "Choose more photos"; $("u-picked").textContent = "You can choose several at once.";
+  });
+
   $("not-me").addEventListener("click", () => { guest = null; $("rsvp").hidden = true; $("find").hidden = false; $("f-name").focus(); });
 
   $("rsvp").addEventListener("submit", async e => {

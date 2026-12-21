@@ -92,7 +92,7 @@ function readSettings() {
 function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return out({ok: false, error: 'bad request'}); }
-  if (req && (req.action === 'invite' || req.action === 'lookup' || req.action === 'rsvp')) return guestAction(req);
+  if (req && (req.action === 'invite' || req.action === 'lookup' || req.action === 'rsvp' || req.action === 'photo')) return guestAction(req);
   if (!req || req.token !== TOKEN) return out({ok: false, error: 'unauthorized'});
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -215,6 +215,7 @@ function saveRsvp(c) {
 }
 function guestAction(req) {
   if (!samePass(req.passphrase, PASSPHRASE)) return out({ok: false, error: 'passphrase'});
+  if (req.action === 'photo') return savePhoto(req.photo || {});
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -222,7 +223,9 @@ function guestAction(req) {
     if (req.action === 'lookup') {
       const f = findGuest(req.name);
       if (f.error) return out({ok: false, error: f.error, code: f.code});
-      return out({ok: true, guest: {id: f.id, name: f.name, seats: f.seats}});
+      // the table only shows once the couple types yes in the Invite tab's showSeats row
+      const open = /^(yes|on|open|true)$/i.test(String(readInvite().showSeats || '').trim());
+      return out({ok: true, guest: {id: f.id, name: f.name, seats: f.seats, table: open ? f.table : ''}});
     }
     // An RSVP must name an invitation from the guest list, and can't use more seats than it has.
     const docs = readTable(TABS.guests), g = docs[String((req.rsvp || {}).id || '')];
@@ -253,7 +256,7 @@ function findGuest(typed) {
   Object.keys(docs).forEach(id => {
     const g = docs[id]; if (!g || !g.name) return;
     const have = nameWords(g.name);
-    if (want.every(w => have.indexOf(w) >= 0)) hits.push({id: id, name: String(g.name), seats: guestSeats(g)});
+    if (want.every(w => have.indexOf(w) >= 0)) hits.push({id: id, name: String(g.name), seats: guestSeats(g), table: clip(g.table, 40)});
   });
   if (hits.length === 1) return hits[0];
   if (hits.length > 1) {
@@ -263,6 +266,32 @@ function findGuest(typed) {
   }
   return {error: 'We couldn\u2019t find that name on our guest list. Please type it as it appears on your invitation, or message us.', code: 'notfound'};
 }
+// Photos from guests go into one Drive folder that only the couple can see.
+function photoFolder() {
+  const props = PropertiesService.getScriptProperties(), id = props.getProperty('PHOTO_FOLDER');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  const f = DriveApp.createFolder((readSettings().names || 'Our wedding') + ' - photos from guests');
+  props.setProperty('PHOTO_FOLDER', f.getId());
+  return f;
+}
+// Run this once from the editor (Run > setupPhotos) to let the script save photos to your Drive.
+function setupPhotos() { Logger.log('Guest photos go to: ' + photoFolder().getUrl()); }
+const PHOTO_TYPES = {'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/heic': 'heic', 'image/heif': 'heif'};
+function savePhoto(p) {
+  const name = clip(p.name, 80).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!name) return out({ok: false, error: 'Please type your name.'});
+  const type = String(p.type || '').toLowerCase(), ext = PHOTO_TYPES[type];
+  if (!ext) return out({ok: false, error: 'Only photos can be shared here.'});
+  let bytes;
+  try { bytes = Utilities.base64Decode(String(p.data || '')); } catch (e) { return out({ok: false, error: 'That photo couldn\u2019t be read.'}); }
+  if (!bytes.length) return out({ok: false, error: 'That photo couldn\u2019t be read.'});
+  if (bytes.length > 20 * 1024 * 1024) return out({ok: false, error: 'That photo is too large to send.'});
+  const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH.mm.ss');
+  const file = photoFolder().createFile(Utilities.newBlob(bytes, type, stamp + ' ' + name + '.' + ext));
+  file.setDescription('Shared by ' + name);
+  return out({ok: true});
+}
+
 // Record the reply on the guest list, so the planner shows it.
 function markGuest(id, rsvp) {
   const sh = ss().getSheetByName(TABS.guests);
