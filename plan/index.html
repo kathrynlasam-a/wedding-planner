@@ -467,6 +467,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .guests{display:flex;flex-direction:column;gap:18px}
 .g-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px 24px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 20px;box-shadow:var(--lift)}
 .g-stat p{margin:0}
+button.g-stat{display:block;align-self:start;width:calc(100% + 16px);text-align:left;font:inherit;color:inherit;background:none;border:0;border-radius:10px;padding:6px 8px;margin:-6px -8px;cursor:pointer}
+button.g-stat:hover{background:var(--accent-soft)}
+button.g-stat[aria-pressed="true"]{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent)}
+button.g-stat:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .g-stat .v{font-size:26px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums;margin-top:2px}
 .g-stat .sub{font-size:12px;color:var(--muted);margin-top:1px}
 .g-stat.yes .v{color:var(--accent)}
@@ -3275,16 +3279,22 @@ function renderGuests(){
   const tables = new Set(all.filter(g => g.table && g.rsvp !== "no").map(g => g.table.trim().toLowerCase())).size;
   $("g-meta").textContent = all.length ? `${all.length} ${all.length === 1 ? "invitation" : "invitations"} · ${total} ${total === 1 ? "person" : "people"}${tables ? " · " + tables + (tables === 1 ? " table" : " tables") + " assigned" : ""}` : "Add everyone you plan to invite, and track who has replied.";
   const stats = $("g-stats"); stats.replaceChildren();
-  const stat = (k, v, cls, sub) => { const d = el("div", "g-stat" + (cls ? " " + cls : "")); d.append(el("p", "k", k), el("p", "v", String(v))); if (sub) d.append(el("p", "sub", sub)); stats.append(d); };
-  stat("Invited", total, "", "people");
-  stat("Attending", yes, "yes", "confirmed");
-  stat("Awaiting reply", wait, "", "not yet answered");
-  stat("Declined", no, "no", "");
-  stat("Bride’s side", heads(g => g.side === "Bride"), "", "");
-  stat("Groom’s side", heads(g => g.side === "Groom"), "", "");
+  // each number is a button: it shows the guests it counts in the list below
+  const stat = (k, v, cls, sub, f, sd) => {
+    const d = el("button", "g-stat" + (cls ? " " + cls : "")); d.type = "button"; d.dataset.gf = f; d.dataset.gs = sd;
+    d.setAttribute("aria-pressed", String(gUi.filter === f && gUi.side === sd && gUi.group === "all" && (f !== "all" || sd !== "all")));
+    d.title = "Show " + (f === "all" && sd === "all" ? "everyone invited" : k.toLowerCase());
+    d.append(el("p", "k", k), el("p", "v", String(v))); if (sub) d.append(el("p", "sub", sub)); stats.append(d);
+  };
+  stat("Invited", total, "", "people", "all", "all");
+  stat("Attending", yes, "yes", "confirmed", "yes", "all");
+  stat("Awaiting reply", wait, "", "not yet answered", "pending", "all");
+  stat("Declined", no, "no", "", "no", "all");
+  stat("Bride’s side", heads(g => g.side === "Bride"), "", "", "all", "Bride");
+  stat("Groom’s side", heads(g => g.side === "Groom"), "", "", "all", "Groom");
   // people marked as both sides (for example sponsors added from the Entourage tab) get their own count, so the sides add up to the total
   const bothSides = heads(g => g.side !== "Bride" && g.side !== "Groom");
-  if (bothSides) stat("Both sides", bothSides, "", "");
+  if (bothSides) stat("Both sides", bothSides, "", "", "all", "Both");
   const sync = $("g-sync"), expected = yes + wait;
   sync.replaceChildren();
   if (expected > 0 && expected <= 3000 && expected !== settings.guests){
@@ -3341,6 +3351,16 @@ $("g-bulk-toggle").addEventListener("click", () => {
 });
 $("g-gfilter").addEventListener("change", e => { gUi.group = e.target.value; renderAll(); });
 $("g-sfilter").addEventListener("change", e => { gUi.side = e.target.value; renderAll(); });
+// tapping a number shows those guests (tapping it again shows everyone)
+$("g-stats").addEventListener("click", e => {
+  const b = e.target.closest("button.g-stat"); if (!b) return;
+  const again = b.getAttribute("aria-pressed") === "true";
+  gUi.filter = again ? "all" : b.dataset.gf; gUi.side = again ? "all" : b.dataset.gs; gUi.group = "all";
+  if (ui.q){ ui.q = ""; $("q").value = ""; }
+  renderAll();
+  const bar = $("g-filter"), top = bar.getBoundingClientRect().top + window.scrollY - 90;
+  window.scrollTo({top: Math.max(0, top), behavior: "smooth"});
+});
 $("g-sort").addEventListener("change", e => { gUi.sort = e.target.value; renderAll(); });
 $("g-groups").addEventListener("click", e => { const b = e.target.closest("[data-ggroup]"); if (!b) return; gUi.group = gUi.group === b.dataset.ggroup ? "all" : b.dataset.ggroup; renderAll(); });
 $("g-filter").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; gUi.filter = b.dataset.v; renderAll(); });
