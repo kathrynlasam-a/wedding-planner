@@ -530,6 +530,20 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
 .s-row.st-booked .g-rsvp{background:var(--accent-soft);color:var(--accent);border-color:transparent}
 .s-row.st-passed .g-name{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--check-border)}
 .s-row.st-passed .g-rsvp{color:var(--muted)}
+.s-map{position:relative;z-index:0;height:340px;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:10px;background:var(--surface-2);box-shadow:var(--lift)}
+@media (max-width:600px){.s-map{height:280px}}
+.s-map-msg{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:16px;text-align:center;color:var(--muted);font-size:14px}
+.s-map-msg[hidden]{display:none}
+.s-mk span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--gold);color:var(--on-gold);font:600 13px var(--font-body);border:2px solid var(--surface);box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.s-mk.bk span{background:var(--accent);color:var(--accent-ink)}
+.s-num{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--gold);color:var(--on-gold);font-size:12px;font-weight:600;margin-right:8px;vertical-align:1px}
+.s-row.st-booked .s-num{background:var(--accent);color:var(--accent-ink)}
+.s-pop{display:flex;flex-direction:column;gap:2px;font:14px/1.45 var(--font-body);min-width:170px}
+.s-pop b{font-size:15px;font-weight:600}
+.s-pop .acts,.s-links{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:6px 0 0}
+.s-map .leaflet-popup-content-wrapper,.s-map .leaflet-popup-tip{background:var(--surface);color:var(--ink)}
+.s-map a.s-a,.s-links a{color:var(--accent);font-weight:600;font-size:14px}
+.s-hint{font-size:12px;color:var(--muted);margin:6px 0 0;line-height:1.4}
 .export-panel{display:flex;flex-direction:column;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:18px}
 .ex-row{display:flex;flex-wrap:wrap;gap:8px}
 .r-pick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;max-width:560px}
@@ -758,7 +772,7 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
         </div>
         <div class="r-sections" id="s-list"></div>
         <p class="empty" id="s-empty" hidden></p>
-        <p class="help">Add each supplier you are considering under its category, then update its status as you talk to them: considering, contacted, quote received, shortlisted, and booked. Compare quotes side by side, and use the one you book as your cost estimate. Open a supplier to add contact details and notes. Use the Search box above to find a supplier.</p>
+        <p class="help">Add each supplier you are considering under its category, then update its status as you talk to them: considering, contacted, quote received, shortlisted, and booked. Compare quotes side by side, and use the one you book as your cost estimate. Open a supplier to add contact details and notes. Paste a Google Maps link or coordinates in an option’s Map location to see it on a map with the other options. Use the Search box above to find a supplier.</p>
       </section>
       <section class="roles" id="role-view" aria-labelledby="role-title" hidden>
         <div>
@@ -3841,6 +3855,7 @@ function cleanSupplier(id, raw){
     contact: str(raw.contact, 200), quote: num(raw.quote), down: num(raw.down), booked: /^\d{4}-\d{2}-\d{2}$/.test(raw.booked || "") ? raw.booked : "", notes: str(raw.notes, 1000),
     status: S_STIDS.includes(raw.status) ? raw.status : "considering",
     created: typeof raw.created === "number" ? raw.created : 0,
+    loc: (p => p ? locStr(p) : "")(parseLoc(raw.loc)), pid: /^[\w-]{10,300}$/.test(typeof raw.pid === "string" ? raw.pid : "") ? raw.pid : "",
   };
 }
 function supplierList(){
@@ -3886,12 +3901,14 @@ function deleteSupplier(id){
     finally { sDeleting.delete(id); renderAll(); }
   });
 }
-function supplierRow(sp, itemMap){
+function supplierRow(sp, itemMap, num){
   const open = sUi.open.has(sp.id);
   const row = el("div", "g-row s-row st-" + sp.status); row.dataset.id = sp.id;
   const main = el("div", "g-main");
   const body = el("button", "g-body"); body.type = "button"; body.dataset.stoggle = sp.id; body.setAttribute("aria-expanded", String(open));
-  body.append(el("span", "g-name", sp.name));
+  const nm = el("span", "g-name");
+  if (num){ const b = el("span", "s-num", String(num)); b.title = "Pin " + num + " on the map"; nm.append(b); }
+  nm.append(document.createTextNode(sp.name)); body.append(nm);
   body.append(el("span", "g-meta", [sp.quote != null ? peso(sp.quote) : "No quote yet", sp.quote != null && sp.down != null ? "Balance " + peso(Math.max(0, sp.quote - sp.down)) : "", sp.contact].filter(Boolean).join(" · ")));
   const sel = gOpts(document.createElement("select"), S_ST);
   sel.className = "g-rsvp"; sel.id = "s-" + sp.id + "-status"; sel.dataset.sid = sp.id; sel.dataset.sf = "status"; sel.value = sp.status;
@@ -3911,6 +3928,16 @@ function supplierDetails(sp, itemMap){
   const down = document.createElement("input"); down.type = "text"; down.inputMode = "decimal"; down.value = sp.down != null ? fmtNum(sp.down) : ""; down.autocomplete = "off";
   const bd = document.createElement("input"); bd.type = "date"; bd.value = sp.booked;
   grid.append(field("down", "Down payment (₱)", down), field("booked", "Booking date", bd));
+  const loc = document.createElement("input"); loc.type = "text"; loc.value = sp.loc; loc.maxLength = 2000; loc.autocomplete = "off"; loc.placeholder = "Paste a Google Maps link or coordinates";
+  const locF = el("div"), links = mapLinks(sp);
+  locF.append(field("loc", "Map location", loc));
+  if (links){
+    const p = el("p", "s-links");
+    const a1 = el("a", null, "Directions"); a1.href = links.dir; a1.target = "_blank"; a1.rel = "noopener";
+    const a2 = el("a", null, "Open in Google Maps"); a2.href = links.see; a2.target = "_blank"; a2.rel = "noopener";
+    p.append(a1, a2); locF.append(p);
+  } else locF.append(el("p", "s-hint", "In Google Maps, press and hold the place, then copy the numbers that appear, like 14.5766, 121.1613."));
+  grid.append(locF);
   if (sp.quote != null){ const bal = el("p", "g-sync", "Balance to pay: " + peso(Math.max(0, sp.quote - (sp.down || 0)))); grid.append(bal); }
   const notes = document.createElement("textarea"); notes.value = sp.notes; notes.maxLength = 1000; notes.rows = 2;
   d.append(grid, field("notes", "Notes: package, inclusions, deposit, due dates", notes));
@@ -3932,6 +3959,7 @@ function renderSuppliers(){
   if (act && box.contains(act) && act.dataset && act.dataset.sf && (act.tagName === "TEXTAREA" || (act.tagName === "INPUT" && act.type !== "checkbox"))){ sSkipped = true; return; }
   sSkipped = false;
   sSync();
+  if (window.L && window.L.map) for (const k in sMaps){ const m = sMaps[k]; if (m.pins && !m.box.hidden) sMapDraw(m, window.L); }
   const focusKey = act && act.dataset && act.dataset.sid ? act.dataset.sid + "|" + act.dataset.sf : "";
   const all = supplierList();
   const itemMap = Object.fromEntries(merged().map(i => [i.id, i]));
@@ -3981,11 +4009,13 @@ function renderSuppliers(){
     sc.pill.className = "r-pill" + (isBooked ? " full" : open ? " some" : "");
     setText(sc.pill, isBooked ? "Booked" : open ? open + (open === 1 ? " option" : " options") : "No options yet");
     const it = itemMap[c.item];
+    const pins = sPins(inCat), nums = Object.fromEntries(pins.map(o => [o.x.id, o.n]));
+    sMapUpdate(c, sc, pins);
     shown.forEach((x, idx) => {
-      const rs = JSON.stringify([x, sUi.open.has(x.id), sUi.confirm === x.id, it ? [it.id, it.title, it.est] : 0]);
+      const rs = JSON.stringify([x, sUi.open.has(x.id), sUi.confirm === x.id, it ? [it.id, it.title, it.est] : 0, nums[x.id] || 0]);
       let r = sRows.get(x.id);
       if (!r || r.sig !== rs){
-        const node = supplierRow(x, itemMap);
+        const node = supplierRow(x, itemMap, nums[x.id] || 0);
         if (r && r.el.parentNode) r.el.replaceWith(node);
         r = {sig:rs, el:node}; sRows.set(x.id, r);
       }
@@ -4022,6 +4052,18 @@ $("s-list").addEventListener("click", e => {
 $("s-list").addEventListener("change", e => {
   const t = e.target, f = t.dataset && t.dataset.sf; if (!f) return;
   const id = t.dataset.sid; let v;
+  if (f === "loc"){
+    const raw = t.value.trim();
+    if (!raw){ writeSupplier(id, {loc:"", pid:""}); return; }
+    const p = parseLoc(raw);
+    if (!p){
+      const cur = supplierList().find(x => x.id === id); t.value = cur ? cur.loc : "";
+      toast(/goo\.gl|maps\.app/i.test(raw) ? "Short share links don’t include the location. In Google Maps, press and hold the place, then copy the numbers that appear." : "No location found in that. Paste numbers like 14.5766, 121.1613, or a Google Maps link from a computer’s address bar.");
+      sSkipped = true; renderAll(); return;
+    }
+    const cur = supplierList().find(x => x.id === id), nv = locStr(p);
+    writeSupplier(id, cur && cur.loc === nv ? {loc:nv} : {loc:nv, pid:""}); return;
+  }
   if (f === "quote" || f === "down") v = parseMoney(t.value);
   else if (f === "notes") v = t.value.slice(0, 1000);
   else if (f === "booked") v = /^\d{4}-\d{2}-\d{2}$/.test(t.value) ? t.value : "";
@@ -4030,6 +4072,87 @@ $("s-list").addEventListener("change", e => {
   writeSupplier(id, {[f]:v});
 });
 $("s-list").addEventListener("focusout", () => { if (sSkipped) setTimeout(renderAll, 0); });
+
+/* ---------- supplier map ---------- */
+function parseLoc(t){
+  t = String(t == null ? "" : t).trim(); if (!t) return null;
+  const m = t.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/) || t.match(/@(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/) || t.match(/(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)/);
+  if (!m) return null;
+  const lat = +m[1], lng = +m[2];
+  if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat === 0 && lng === 0)) return null;
+  return {lat, lng};
+}
+function locStr(p){ return (+p.lat.toFixed(6)) + ", " + (+p.lng.toFixed(6)); }
+function mapLinks(sp){
+  const p = parseLoc(sp.loc); if (!p) return null;
+  const at = p.lat + "," + p.lng, nm = encodeURIComponent(sp.name), pid = encodeURIComponent(sp.pid);
+  return sp.pid
+    ? {dir:"https://www.google.com/maps/dir/?api=1&destination=" + nm + "&destination_place_id=" + pid, see:"https://www.google.com/maps/search/?api=1&query=" + nm + "&query_place_id=" + pid}
+    : {dir:"https://www.google.com/maps/dir/?api=1&destination=" + at, see:"https://www.google.com/maps/search/?api=1&query=" + at};
+}
+function sPins(list){
+  return list.filter(x => x.status !== "passed").map(x => ({x, p:parseLoc(x.loc)})).filter(o => o.p).map((o, i) => ({...o, n:i + 1}));
+}
+let leafletP = null;
+function leaflet(){
+  if (window.L && window.L.map) return Promise.resolve(window.L);
+  if (!leafletP) leafletP = new Promise((res, rej) => {
+    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+    css.integrity = "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="; css.crossOrigin = ""; document.head.append(css);
+    const js = document.createElement("script"); js.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+    js.integrity = "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="; js.crossOrigin = "";
+    js.onload = () => window.L && window.L.map ? res(window.L) : rej(new Error("map"));
+    js.onerror = () => { leafletP = null; js.remove(); css.remove(); rej(new Error("map")); };
+    document.head.append(js);
+  });
+  return leafletP;
+}
+const sMaps = {};
+function sMapUpdate(c, sc, pins){
+  let m = sMaps[c.id];
+  if (!pins.length){ if (m) m.box.hidden = true; return; }
+  if (!m){
+    const box = el("div", "s-map"), msg = el("p", "s-map-msg", "Loading the map…");
+    box.setAttribute("role", "region"); box.setAttribute("aria-label", "Map of " + c.label.toLowerCase() + " options");
+    box.append(msg); sc.list.before(box);
+    m = sMaps[c.id] = {box, msg, map:null, layer:null, sig:""};
+  }
+  m.box.hidden = false;
+  m.pins = pins;
+  leaflet().then(L => sMapDraw(m, L)).catch(() => { m.msg.textContent = "The map needs an internet connection. The locations are still saved."; m.msg.hidden = false; });
+}
+function sMapDraw(m, L){
+  if (!m.box.offsetWidth) return;
+  if (!m.map){
+    m.msg.hidden = true;
+    const div = el("div"); div.style.cssText = "position:absolute;inset:0"; m.box.append(div);
+    m.map = L.map(div, {scrollWheelZoom:false});
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {subdomains:"abcd", maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'}).addTo(m.map);
+    m.layer = L.layerGroup().addTo(m.map);
+  }
+  m.map.invalidateSize();
+  const sig = JSON.stringify(m.pins.map(o => [o.x.id, o.n, o.x.name, o.x.loc, o.x.pid, o.x.status, o.x.quote]));
+  if (sig === m.sig) return;
+  m.sig = sig; m.layer.clearLayers();
+  const b = [];
+  for (const o of m.pins){
+    const icon = L.divIcon({className:"s-mk" + (o.x.status === "booked" ? " bk" : ""), html:"<span>" + o.n + "</span>", iconSize:[28, 28], iconAnchor:[14, 14], popupAnchor:[0, -14]});
+    L.marker([o.p.lat, o.p.lng], {icon, title:o.n + ". " + o.x.name, alt:o.x.name}).bindPopup(() => sPop(o)).addTo(m.layer);
+    b.push([o.p.lat, o.p.lng]);
+  }
+  if (b.length === 1) m.map.setView(b[0], 14); else m.map.fitBounds(b, {padding:[40, 40], maxZoom:15});
+}
+function sPop(o){
+  const x = o.x, d = el("div", "s-pop");
+  d.append(el("b", null, o.n + ". " + x.name), el("span", null, [x.quote != null ? peso(x.quote) : "No quote yet", (S_ST.find(s => s[0] === x.status) || ["", ""])[1]].join(" · ")));
+  const a = el("div", "acts"), l = mapLinks(x);
+  if (l){ const g = el("a", "s-a", "Directions"); g.href = l.dir; g.target = "_blank"; g.rel = "noopener"; a.append(g); }
+  a.append(linkBtn("Open details", "", () => {
+    sUi.open.add(x.id); sUi.confirm = ""; renderAll();
+    const r = sRows.get(x.id); if (r && r.el.isConnected) r.el.scrollIntoView({behavior:"smooth", block:"center"});
+  }));
+  d.append(a); return d;
+}
 
 /* ---------- export ---------- */
 let dl = null;
@@ -4055,8 +4178,8 @@ function exRoles(){
 }
 function exSuppliers(){
   const list = supplierList().sort((a, b) => S_CATMAP[a.cat].order - S_CATMAP[b.cat].order || a.created - b.created);
-  return [["Category","Supplier","Status","Quote (₱)","Down payment (₱)","Balance (₱)","Booking date","Contact","Notes"],
-    ...list.map(s => [S_CATMAP[s.cat].label, s.name, (S_ST.find(x => x[0] === s.status) || ["", ""])[1], s.quote, s.down, s.quote != null ? Math.max(0, s.quote - (s.down || 0)) : "", s.booked, s.contact, s.notes])];
+  return [["Category","Supplier","Status","Quote (₱)","Down payment (₱)","Balance (₱)","Booking date","Contact","Map location","Notes"],
+    ...list.map(s => [S_CATMAP[s.cat].label, s.name, (S_ST.find(x => x[0] === s.status) || ["", ""])[1], s.quote, s.down, s.quote != null ? Math.max(0, s.quote - (s.down || 0)) : "", s.booked, s.contact, (mapLinks(s) || {}).see || "", s.notes])];
 }
 function exChecklist(){
   const items = merged().filter(i => !i.hidden).sort((a, b) => PH[a.phase].i - PH[b.phase].i || CAT[a.cat].i - CAT[b.cat].i || (a.order || 0) - (b.order || 0));
