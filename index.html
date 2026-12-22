@@ -55,7 +55,21 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
 
 /* site */
 .nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--ground) 88%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-.nav ul{list-style:none;margin:0 auto;padding:10px 16px;display:flex;gap:4px;justify-content:center;max-width:960px;overflow-x:auto;scrollbar-width:none}
+.nav ul{list-style:none;margin:0 auto;padding:10px 16px;display:flex;gap:4px;max-width:960px;overflow-x:auto;scrollbar-width:none}
+/* centred when it fits, and scrolls from the first item when it doesn't */
+.nav li:first-child{margin-left:auto}.nav li:last-child{margin-right:auto}
+.nav-bar{display:none}
+/* phones: a Menu button opens the list of sections */
+@media(max-width:720px){
+  .nav-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px 8px 18px}
+  .nav-title{font-family:var(--display);font-size:20px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nav-btn{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+  .nav-btn svg{width:18px;height:18px}
+  .nav ul{display:none;padding:2px 12px 14px;overflow:visible}
+  .nav.open ul{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .nav li:first-child,.nav li:last-child{margin:0}
+  .nav a{padding:12px 14px;font-size:16px;border-radius:12px;background:var(--accent-soft);color:var(--ink);text-align:center}
+}
 .nav ul::-webkit-scrollbar{display:none}
 .nav a{display:block;padding:6px 12px;border-radius:999px;font-size:14px;font-weight:500;color:var(--ink-2);text-decoration:none;white-space:nowrap}
 .nav a:hover{color:var(--ink);background:var(--accent-soft)}
@@ -224,7 +238,11 @@ footer .names{font-size:44px;color:var(--ink)}
 </div>
 
 <div id="site" hidden>
-  <nav class="nav" aria-label="Sections"><ul id="nav"></ul></nav>
+  <nav class="nav" id="nav-wrap" aria-label="Sections">
+    <div class="nav-bar"><span class="nav-title" id="nav-title"></span>
+      <button class="nav-btn" id="nav-btn" type="button" aria-expanded="false" aria-controls="nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button></div>
+    <ul id="nav"></ul>
+  </nav>
 
   <header class="hero" id="top">
     <picture><source srcset="crest-dark.png?v=7" media="(prefers-color-scheme: dark)"><img class="crest" src="crest-light.png?v=7" width="240" height="240" alt="M and K monogram"></picture>
@@ -646,6 +664,7 @@ footer .names{font-size:44px;color:var(--ink)}
     // nav from the sections that have content
     const nav = $("nav"); nav.replaceChildren();
     for (const s of document.querySelectorAll("#site section[data-nav]")) if (!s.hidden){ const li = el("li"), a = el("a", null, s.dataset.nav); a.href = "#" + s.id; li.append(a); nav.append(li); }
+    $("nav-title").textContent = (inv.names || "").trim();
 
     $("gate").hidden = true; $("site").hidden = false;
     window.scrollTo(0, 0);
@@ -778,6 +797,14 @@ footer .names{font-size:44px;color:var(--ink)}
       $("seat").hidden = false;
     }
   }
+  /* ---- the phone menu ---- */
+  const navWrap = $("nav-wrap"), navBtn = $("nav-btn");
+  const setMenu = open => { navWrap.classList.toggle("open", open); navBtn.setAttribute("aria-expanded", String(open)); };
+  navBtn.addEventListener("click", () => setMenu(!navWrap.classList.contains("open")));
+  $("nav").addEventListener("click", e => { if (e.target.closest("a")) setMenu(false); });
+  document.addEventListener("click", e => { if (!navWrap.contains(e.target)) setMenu(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") setMenu(false); });
+
   /* ---- find your seat ---- */
   function tLabel(t){ return /^\d+$/.test(t) ? "Table " + t : t; }
   // only the guest's own seat: "Seat 4" (a plus one sits next to them); a couple or family named together gets "Seats 4–5"
