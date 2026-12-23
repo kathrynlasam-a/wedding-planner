@@ -2199,7 +2199,7 @@ const LOOK_OPTS = {
   mohColor:[["main","Theme main"],["deepforest","Deep forest"],["forest","Forest green"],["fern","Fern green"],["moss","Moss green"],["sage","Sage green"],["lightsage","Light sage"],["second","Theme second"],["burgundy","Burgundy"],["deepburg","Deep burgundy"],["wine","Wine red"],["softburg","Soft burgundy"],["accent","Theme accent"],["antgold","Antique gold"],["champagne","Champagne"],["light","Theme light"]],
   bestman:[["groom","Match the groom"],["barong","Barong"],["suit","Suit"]],
   bestmanPantsColor:[["groom","Same as groom"],["suit","Match the suit"],["black","Black"],["charcoal","Charcoal"],["white","White"],["tan","Tan"],["main","Theme main"],["deepforest","Deep forest"],["forest","Forest green"],["fern","Fern green"],["moss","Moss green"],["second","Theme second"],["burgundy","Burgundy"],["deepburg","Deep burgundy"]],
-  guestColor:[["code","Greens, ivory, champagne, beige & soft burgundy"],["mixed","Mixed shades"],["main","Theme main"],["neutral","Neutrals"],["any","Any color"]],
+  guestColor:[["code","Greens, champagne, beige & burgundy"],["mixed","Mixed shades"],["main","Theme main"],["neutral","Neutrals"],["any","Any color"]],
   bestmanTie:[["neck","Necktie"],["bow","Bow tie"],["none","No tie"]],
   bestmanTieColor:[["moh","Match maid of honor"],["black","Black"],["main","Theme main"],["deepforest","Deep forest"],["forest","Forest green"],["fern","Fern green"],["moss","Moss green"],["sage","Sage green"],["lightsage","Light sage"],["second","Theme second"],["burgundy","Burgundy"],["deepburg","Deep burgundy"],["wine","Wine red"],["softburg","Soft burgundy"],["accent","Theme accent"],["antgold","Antique gold"],["champagne","Champagne"]],
   bestmanColor:[["groom","Same as groom"],["black","Black"],["white","White"],["charcoal","Charcoal"],["tan","Tan"],["main","Theme main"],["deepforest","Deep forest"],["forest","Forest green"],["fern","Fern green"],["moss","Moss green"],["second","Theme second"],["burgundy","Burgundy"],["deepburg","Deep burgundy"]],
@@ -2816,10 +2816,11 @@ function sceneSVG(L, P){
 }
 
 /* everyone together: couple in front, wedding party beside them, sponsors and guests behind */
-// the guests' dress code: shades of green with ivory, champagne, beige and soft burgundy
-const GUEST_CODE = [["Sage green","#9FB496"],["Fern green","#5E8C61"],["Moss green","#566B3C"],["Ivory","#F3ECD9"],["Champagne","#E6CFA6"],["Beige","#D2BFA6"],["Soft burgundy","#9E4B5B"]];
+// the guests' dress code, as on the invitation: shades of green, champagne, beige and burgundy (no ivory, which is the couple's)
+const GUEST_CODE = [["Pale sage","#C5D3B9"],["Sage","#9FB496"],["Fern","#5E8C61"],["Moss","#566B3C"],["Forest green","#2F5740"],["Deep forest","#1E3A2B"],["Champagne","#E6CFA6"],["Beige","#D2BFA6"],["Soft burgundy","#9E4B5B"],["Burgundy","#751B2B"],["Deep burgundy","#4B1222"]];
 function guestCols(L, P){
-  if (L.guestColor === "code") return ["#9FB496", "#E6CFA6", "#5E8C61", "#9E4B5B", "#F3ECD9", "#566B3C", "#D2BFA6"];
+  // mixed so neighbours in the drawing wear different colors
+  if (L.guestColor === "code") return ["#9FB496", "#E6CFA6", "#2F5740", "#9E4B5B", "#5E8C61", "#D2BFA6", "#566B3C", "#751B2B", "#C5D3B9", "#1E3A2B", "#4B1222"];
   if (L.guestColor === "neutral") return ["#E8DCC8", "#CFC3B0", "#9A9188", "#E4D0AC", "#B9AFA2", "#D9CDBA"];
   if (L.guestColor === "any") return ["#7E9BB8", "#C98E95", "#D9C2A0", "#8E6A84", "#6E8B5B", "#B97A5B", "#25395E"];
   if (L.guestColor === "main") return [P.main, tint(P.main, .15), shade(P.main, .12)];
@@ -2986,7 +2987,7 @@ function cname(L, v){
   if (v === "moh") return "Match maid of honor";
   if (v === "suit") return "Match the suit";
   if (v === "neutral") return "Neutrals";
-  if (v === "code") return "Greens, ivory, champagne, beige & soft burgundy";
+  if (v === "code") return "Greens, champagne, beige & burgundy";
   if (v === "any") return "Any color";
   if (NEUTRAL[v]) return NEUTRAL[v][1];
   if (v === "shades") return "Shades of " + colorName(P.main).toLowerCase();
