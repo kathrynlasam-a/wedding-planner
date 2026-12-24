@@ -266,7 +266,7 @@ function guestByCode(code) {
   const docs = guestDocs();
   for (const id in docs) {
     const g = docs[id];
-    if (g && g.name && String(g.code || '').toLowerCase() === code) return {id: id, name: String(g.name), seats: guestSeats(g), table: clip(g.table, 40), seat: parseInt(g.seat, 10) || 0, rsvp: String(g.rsvp || ''), email: String(g.email || '')};
+    if (g && g.name && String(g.list || '') !== 'B' && String(g.code || '').toLowerCase() === code) return {id: id, name: String(g.name), seats: guestSeats(g), table: clip(g.table, 40), seat: parseInt(g.seat, 10) || 0, rsvp: String(g.rsvp || ''), email: String(g.email || '')};
   }
   return null;
 }
@@ -296,7 +296,7 @@ function guestAction(req) {
   try {
     // An RSVP must name an invitation from the guest list, and can't use more seats than it has.
     const docs = readTable(TABS.guests), g = docs[String((req.rsvp || {}).id || '')];
-    if (!g || !g.name) return out({ok: false, error: 'Please find your invitation first.', code: 'lookup'});
+    if (!g || !g.name || String(g.list || '') === 'B') return out({ok: false, error: 'Please find your invitation first.', code: 'lookup'});
     const seats = guestSeats(g);
     const c = cleanRsvp(req.rsvp, seats);
     c.name = clip(g.name, 120);
@@ -329,7 +329,7 @@ function findGuest(typed) {
   if (want.length < 2) return {error: 'Please type your first and last name.', code: 'short'};
   const docs = guestDocs(), hits = [];
   Object.keys(docs).forEach(id => {
-    const g = docs[id]; if (!g || !g.name) return;
+    const g = docs[id]; if (!g || !g.name || String(g.list || '') === 'B') return;   // B-list guests aren't invited yet
     const have = nameWords(g.name);
     if (want.every(w => have.indexOf(w) >= 0)) hits.push({id: id, name: String(g.name), seats: guestSeats(g), table: clip(g.table, 40), seat: parseInt(g.seat, 10) || 0, rsvp: String(g.rsvp || ''), email: String(g.email || '')});
   });
