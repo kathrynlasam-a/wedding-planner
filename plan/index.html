@@ -741,8 +741,9 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
         <form class="r-add t-add" id="t-add">
           <label class="f t-first"><span>Add a table (name or number)</span><input id="t-name" maxlength="40" placeholder="Leave blank for the next number" autocomplete="off"></label>
           <label class="f"><span>Seats per table</span><input id="t-seats" type="number" min="1" max="30" inputmode="numeric"></label>
-          <div class="add-actions"><button type="submit" class="btn btn-primary">Add table</button><button type="button" class="btn" id="t-auto">Auto-seat guests</button></div>
+          <div class="add-actions"><button type="submit" class="btn btn-primary">Add table</button><button type="button" class="btn" id="t-auto">Auto-seat guests</button><button type="button" class="btn" id="t-clear">Clear all seating</button></div>
         </form>
+        <div class="g-sync t-clear-box" id="t-clear-box" role="alert" hidden></div>
         <div class="r-sections" id="t-list"></div>
         <p class="help">Each invitation sits together at one table, and a family or party takes as many seats as its People number. Pick a table for each guest under Not seated yet, or tap Seat everyone left to fill tables in order by side and group, keeping each party together. Move anyone with the menu on their row. People who declined don’t take a seat. The table also shows on the guest’s row in Guests, and Export has the seat plan as a CSV. Everyone gets numbered seats too: a party sits side by side, seat 1 is at the top of each table and the numbers go clockwise. Change a seat number with the Seat menu next to each guest.</p>
       </section>
@@ -4328,7 +4329,7 @@ $("export-panel").addEventListener("click", e => {
 
 /* ---------- seat plan ---------- */
 const T_COLL = new Intl.Collator("en", {numeric:true, sensitivity:"base"});
-const tUi = {confirm:""};
+const tUi = {confirm:"", clear:false};
 let tSig = "";
 const tKey = s => String(s).trim().toLowerCase();
 function tLabel(name){ return /^\d+$/.test(name) ? "Table " + name : name; }
@@ -4359,6 +4360,15 @@ function removeTable(t){
   settings.tables = settings.tables.filter(n => tKey(n) !== t.key); sDirty.add("tables"); queueSettings(0);
   for (const g of t.guests) writeGuest(g.id, {table:""});
   tUi.confirm = ""; renderAll();
+}
+// Clear all seating: every guest goes back to Not seated yet; the tables stay unless asked to remove them too
+function clearSeating(removeTables){
+  const seated = guestList().filter(g => g.table || g.seat);
+  for (const g of seated) writeGuest(g.id, {table:"", seat:0});
+  if (removeTables && settings.tables.length){ settings.tables = []; sDirty.add("tables"); queueSettings(0); }
+  tUi.clear = false; tUi.confirm = ""; renderAll();
+  const n = seated.length;
+  toast((n ? "Cleared the seats of " + n + (n === 1 ? " guest" : " guests") : "No one was seated") + (removeTables ? " and removed the tables." : ". Your tables are still there."));
 }
 function autoSeat(){
   const m = seatModel(), rest = m.unseated.slice();
@@ -4423,10 +4433,22 @@ function tSection(title, meta, pill, pillCls, guests, m, cur){
 function renderSeating(){
   const m = seatModel(), q = ui.q.trim().toLowerCase();
   const gs = g => [g.id, g.name, g.party, g.rsvp, g.side, g.group, g.seat, g.coming];
-  const sig = JSON.stringify([m.seats, m.list.map(t => [t.name, t.used, t.guests.map(gs)]), m.unseated.map(gs), tUi.confirm, q]);
+  const anySeated = guestList().some(g => g.table || g.seat);
+  const sig = JSON.stringify([m.seats, m.list.map(t => [t.name, t.used, t.guests.map(gs)]), m.unseated.map(gs), tUi.confirm, tUi.clear, anySeated, q]);
   setVal($("t-seats"), String(m.seats));
   if (sig === tSig) return;
   tSig = sig;
+  // the clear button only works when someone is seated or there are tables; it asks before clearing
+  $("t-clear").disabled = !anySeated && !m.list.length;
+  const cb = $("t-clear-box"); cb.replaceChildren();
+  if (tUi.clear && (anySeated || m.list.length)){
+    const n = guestList().filter(g => g.table || g.seat).length;
+    cb.append(document.createTextNode(n ? "Clear the table and seat of all " + n + (n === 1 ? " guest" : " guests") + "? Everyone goes back to Not seated yet. " : "No one is seated yet. "),
+      ...(n ? [linkBtn("Yes, clear seating", "danger", () => clearSeating(false)), document.createTextNode(" · ")] : []),
+      ...(m.list.length ? [linkBtn(n ? "Clear and remove the tables" : "Remove all tables", "danger", () => clearSeating(true)), document.createTextNode(" · ")] : []),
+      linkBtn("Keep", "", () => { tUi.clear = false; renderAll(); }));
+    cb.hidden = false;
+  } else { tUi.clear = false; cb.hidden = true; }
   const seated = m.list.reduce((a, t) => a + t.used, 0), left = m.unseated.reduce((a, g) => a + headCount(g), 0);
   const free = m.list.reduce((a, t) => a + Math.max(0, m.seats - t.used), 0), over = m.list.filter(t => t.used > m.seats).length;
   $("t-meta").textContent = m.list.length ? m.list.length + (m.list.length === 1 ? " table" : " tables") + ", " + m.seats + " seats each" : "Add your first table, or tap Seat everyone left to start.";
@@ -4462,6 +4484,7 @@ $("t-seats").addEventListener("input", e => {
 });
 $("t-seats").addEventListener("blur", () => renderAll());
 $("t-auto").addEventListener("click", autoSeat);
+$("t-clear").addEventListener("click", () => { tUi.clear = true; renderAll(); });
 $("t-list").addEventListener("change", e => {
   const s = e.target.closest("select[data-tg]"); if (!s || !s.value) return;
   const id = s.dataset.tg, v = s.value;
