@@ -477,7 +477,7 @@ button.g-stat:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .g-stat.yes .v{color:var(--accent)}
 .g-stat.no .v{color:var(--warn)}
 .g-sync{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;background:var(--gold-soft);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:14px}
-.g-add{display:grid;grid-template-columns:minmax(0,2fr) 90px minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:end;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.g-add{display:grid;grid-template-columns:minmax(0,2fr) 90px minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr) auto;gap:12px;align-items:end;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
 .g-add .g-wide{grid-column:1 / -1}
 .g-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
 .g-groups{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}
@@ -496,6 +496,8 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
 .g-row.rs-yes .g-rsvp{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
 .g-row.rs-no .g-rsvp{background:var(--warn-soft);border-color:transparent;color:var(--warn)}
 .g-row.rs-no .g-name{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--check-border)}
+.g-row.lb .g-name{color:var(--ink-2)}
+.g-prom{background:var(--gold-soft);border-color:transparent;color:var(--gold);white-space:nowrap}
 .g-details{padding:0 14px 16px;display:flex;flex-direction:column;gap:12px}
 .g-details textarea{min-height:60px}
 .g-link{display:flex;flex-direction:column;gap:6px;margin:4px 0 12px}
@@ -810,9 +812,10 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
           <label class="f"><span>People</span><input id="g-party" type="number" min="1" max="20" value="1" inputmode="numeric"></label>
           <label class="f"><span>Side</span><select id="g-side"></select></label>
           <label class="f"><span>Group</span><select id="g-group"></select></label>
+          <label class="f"><span>List</span><select id="g-addlist" title="A list: invite now. B list: invite only if seats open up"></select></label>
           <div class="add-actions"><button type="submit" class="btn btn-primary">Add guest</button></div>
           <div class="g-wide"><button type="button" class="link" id="g-bulk-toggle" aria-expanded="false" aria-controls="g-bulk-box">Paste many names at once</button></div>
-          <label class="f g-wide" id="g-bulk-box" hidden><span>One guest or family per line. Side, group, and people use the settings above.</span><textarea id="g-bulk" rows="5" placeholder="Lola Auring&#10;The Santos family&#10;Pastor Ruel and Ma’am Joy"></textarea></label>
+          <label class="f g-wide" id="g-bulk-box" hidden><span>One guest or family per line. Side, group, list, and people use the settings above.</span><textarea id="g-bulk" rows="5" placeholder="Lola Auring&#10;The Santos family&#10;Pastor Ruel and Ma’am Joy"></textarea></label>
         </form>
         <div class="g-tools">
           <div class="seg" id="g-filter" role="group" aria-label="Show guests">
@@ -820,6 +823,7 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
             <button type="button" data-v="pending" aria-pressed="false">Awaiting</button>
             <button type="button" data-v="yes" aria-pressed="false">Attending</button>
             <button type="button" data-v="no" aria-pressed="false">Declined</button>
+            <button type="button" data-v="b" aria-pressed="false">B list</button>
           </div>
           <label class="f g-sel"><span>Group</span><select id="g-gfilter"></select></label>
           <label class="f g-sel"><span>Side</span><select id="g-sfilter"></select></label>
@@ -3178,13 +3182,15 @@ $("look-controls").addEventListener("input", e => {
 const G_SIDES = [["Bride","Bride’s side"],["Groom","Groom’s side"],["Both","Both sides"]];
 const G_GROUPS = ["VIP","Family","Relatives","Friends","Church","Work","Sponsors","Entourage","Other"];
 const G_RSVP = [["pending","Awaiting reply"],["yes","Attending"],["no","Declined"]];
+// A list: invited now and counted. B list: invited only if seats open up, and not counted until moved to the A list
+const G_LISTS = [["A","A list"],["B","B list"]];
 const G_SIDE_LABEL = Object.fromEntries(G_SIDES);
 let gState = {}, gExists = new Set(), gSkipped = false, gRoleMap = {};
 const gOverlay = {}, gDeleting = new Set();
 const gUi = {filter:"all", group:"all", side:"all", sort:"name", open:new Set(), confirm:"", bulk:false};
 const G_SORTS = [["name","Name"],["group","Group"],["side","Side"],["rsvp","Reply status"],["table","Table"],["recent","Recently added"]];
 function gOpts(sel, list){ for (const o of list){ const e = document.createElement("option"); e.value = Array.isArray(o) ? o[0] : o; e.textContent = Array.isArray(o) ? o[1] : o; sel.append(e); } return sel; }
-gOpts($("g-side"), G_SIDES); gOpts($("g-group"), G_GROUPS); $("g-group").value = "Family";
+gOpts($("g-side"), G_SIDES); gOpts($("g-group"), G_GROUPS); $("g-group").value = "Family"; gOpts($("g-addlist"), G_LISTS);
 gOpts($("g-gfilter"), [["all","All groups"], ...G_GROUPS.map(g => [g, g])]); gOpts($("g-sort"), G_SORTS); gOpts($("g-sfilter"), [["all","All sides"], ...G_SIDES]);
 const G_CMP = {
   name: (a, b) => 0,
@@ -3207,6 +3213,7 @@ function cleanGuest(g){
     seat: Number.isInteger(g.seat) && g.seat >= 1 && g.seat <= 99 ? g.seat : 0,
     email: str(g.email, 120),
     coming: Number.isInteger(g.coming) && g.coming >= 0 && g.coming <= 20 ? g.coming : 0,
+    list: g.list === "B" ? "B" : "A",
   };
 }
 // People who will actually come: once a guest accepts with fewer seats than reserved, only those count
@@ -3318,16 +3325,22 @@ function deleteGuest(id){
 }
 function guestRow(g){
   const open = gUi.open.has(g.id);
-  const row = el("div", "g-row rs-" + g.rsvp); row.dataset.id = g.id;
+  const row = el("div", "g-row rs-" + g.rsvp + (g.list === "B" ? " lb" : "")); row.dataset.id = g.id;
   const main = el("div", "g-main");
   const body = el("button", "g-body"); body.type = "button"; body.dataset.gtoggle = g.id; body.setAttribute("aria-expanded", String(open));
   body.append(el("span", "g-name", g.name || "Unnamed guest"));
-  const meta = [G_SIDE_LABEL[g.side], g.group, g.party > 1 ? "Party of " + g.party + (headCount(g) < g.party ? " (" + headCount(g) + " coming)" : "") : "", g.table ? "Table " + g.table + (g.seat ? ", " + seatLabel(g).toLowerCase() : "") : "", g.sent ? "Invitation sent" : "", gRoleMap[g.id] ? "Role: " + gRoleMap[g.id].join(", ") : ""].filter(Boolean).join(" · ");
+  const meta = [g.list === "B" ? "B list" : "", G_SIDE_LABEL[g.side], g.group, g.party > 1 ? "Party of " + g.party + (headCount(g) < g.party ? " (" + headCount(g) + " coming)" : "") : "", g.table ? "Table " + g.table + (g.seat ? ", " + seatLabel(g).toLowerCase() : "") : "", g.sent ? "Invitation sent" : "", gRoleMap[g.id] ? "Role: " + gRoleMap[g.id].join(", ") : ""].filter(Boolean).join(" · ");
   body.append(el("span", "g-meta", meta));
   const sel = gOpts(document.createElement("select"), G_RSVP);
   sel.className = "g-rsvp"; sel.id = "g-" + g.id + "-rsvp"; sel.dataset.gid = g.id; sel.dataset.gf = "rsvp"; sel.value = g.rsvp;
   sel.setAttribute("aria-label", "RSVP for " + (g.name || "guest"));
-  main.append(body, sel); row.append(main);
+  // a B-list guest who hasn't been invited gets a button to move them to the A list instead of a reply
+  if (g.list === "B" && g.rsvp === "pending"){
+    const pr = el("button", "g-rsvp g-prom", "Move to A list"); pr.type = "button"; pr.dataset.gprom = g.id;
+    pr.setAttribute("aria-label", "Move " + (g.name || "this guest") + " to the A list");
+    main.append(body, pr);
+  } else main.append(body, sel);
+  row.append(main);
   if (open) row.append(guestDetails(g));
   return row;
 }
@@ -3339,7 +3352,8 @@ function guestDetails(g){
   const party = document.createElement("input"); party.type = "number"; party.min = "1"; party.max = "20"; party.value = String(g.party); party.inputMode = "numeric";
   const side = gOpts(document.createElement("select"), G_SIDES); side.value = g.side;
   const group = gOpts(document.createElement("select"), G_GROUPS); group.value = g.group;
-  grid.append(text("name", "Name", g.name, 120), field("party", "People in this party", party), field("side", "Side", side), field("group", "Group", group), text("table", "Table", g.table, 40), text("meal", "Meal or dietary needs", g.meal, 80));
+  const lst = gOpts(document.createElement("select"), G_LISTS); lst.value = g.list;
+  grid.append(text("name", "Name", g.name, 120), field("party", "People in this party", party), field("side", "Side", side), field("group", "Group", group), field("list", "List", lst), text("table", "Table", g.table, 40), text("meal", "Meal or dietary needs", g.meal, 80));
   // their email (from their RSVP, or typed here) gets the details, their seat and the reminders; how many are coming once they accept
   const em = text("email", "Email", g.email, 120); em.querySelector("input").type = "email"; em.querySelector("input").inputMode = "email";
   const cm = document.createElement("input"); cm.type = "number"; cm.min = "0"; cm.max = String(g.party); cm.inputMode = "numeric"; cm.value = g.coming ? String(g.coming) : ""; cm.placeholder = String(g.party);
@@ -3354,7 +3368,8 @@ function guestDetails(g){
   } else del.append(linkBtn("Delete guest", "danger", () => { gUi.confirm = g.id; renderAll(); }));
   // their own invitation link: opens straight to their RSVP and seat, no passphrase or name needed
   const lk = el("div", "g-link"), url = guestLink(g);
-  if (url){
+  if (g.list === "B") lk.append(el("p", "g-meta", "On the B list: not counted yet. Their invitation link appears once you move them to the A list."));
+  else if (url){
     lk.append(el("span", "g-link-l", "Personal invitation link"));
     const box = document.createElement("input"); box.type = "text"; box.readOnly = true; box.value = url; box.setAttribute("aria-label", "Personal invitation link for " + (g.name || "guest"));
     box.addEventListener("focus", () => box.select());
@@ -3366,7 +3381,9 @@ function guestDetails(g){
     if (navigator.share) acts.append(linkBtn("Share", "", () => { navigator.share({title:(settings.names || "Our wedding") + " · Invitation", url}).catch(() => {}); }));
     lk.append(box, acts);
   }
-  d.append(grid, field("notes", "Notes", notes), lk, chk, del);
+  d.append(grid, field("notes", "Notes", notes), lk);
+  if (g.list !== "B") d.append(chk);
+  d.append(del);
   return d;
 }
 function renderGuests(){
@@ -3380,11 +3397,14 @@ function renderGuests(){
   const sig = JSON.stringify([all, gRoleMap, gUi.filter, gUi.group, gUi.side, gUi.sort, [...gUi.open], gUi.confirm, ui.q, settings.guests]);
   if (sig === gSig) return;
   gSig = sig;
-  const heads = f => all.filter(f).reduce((s, g) => s + g.party, 0), coming = f => all.filter(f).reduce((s, g) => s + headCount(g), 0);
+  // only the A list counts; the B list waits until seats open up
+  const A = all.filter(g => g.list !== "B"), BL = all.filter(g => g.list === "B");
+  const heads = f => A.filter(f).reduce((s, g) => s + g.party, 0), coming = f => A.filter(f).reduce((s, g) => s + headCount(g), 0);
   const total = heads(() => true), yes = coming(g => g.rsvp === "yes"), no = heads(g => g.rsvp === "no"), wait = heads(g => g.rsvp === "pending");
   const unused = heads(g => g.rsvp === "yes") - yes;   // reserved seats a guest who accepted won't use
-  const tables = new Set(all.filter(g => g.table && g.rsvp !== "no").map(g => g.table.trim().toLowerCase())).size;
-  $("g-meta").textContent = all.length ? `${all.length} ${all.length === 1 ? "invitation" : "invitations"} · ${total} ${total === 1 ? "person" : "people"}${tables ? " · " + tables + (tables === 1 ? " table" : " tables") + " assigned" : ""}` : "Add everyone you plan to invite, and track who has replied.";
+  const bHeads = BL.reduce((s, g) => s + g.party, 0);
+  const tables = new Set(A.filter(g => g.table && g.rsvp !== "no").map(g => g.table.trim().toLowerCase())).size;
+  $("g-meta").textContent = all.length ? `${A.length} ${A.length === 1 ? "invitation" : "invitations"} · ${total} ${total === 1 ? "person" : "people"}${bHeads ? " · " + bHeads + " on the B list" : ""}${tables ? " · " + tables + (tables === 1 ? " table" : " tables") + " assigned" : ""}` : "Add everyone you plan to invite, and track who has replied.";
   const stats = $("g-stats"); stats.replaceChildren();
   // each number is a button: it shows the guests it counts in the list below
   const stat = (k, v, cls, sub, f, sd) => {
@@ -3402,9 +3422,15 @@ function renderGuests(){
   // people marked as both sides (for example sponsors added from the Entourage tab) get their own count, so the sides add up to the total
   const bothSides = heads(g => g.side !== "Bride" && g.side !== "Groom");
   if (bothSides) stat("Both sides", bothSides, "", "", "all", "Both");
-  const sync = $("g-sync"), expected = yes + wait;
+  const sync = $("g-sync"), expected = yes + wait, open = Math.max(0, settings.guests - expected);
+  if (BL.length) stat("B list", bHeads, "", open ? open + (open === 1 ? " seat" : " seats") + " open for them" : "waiting for open seats", "b", "all");
   sync.replaceChildren();
-  if (expected > 0 && expected <= 3000 && expected !== settings.guests){
+  if (bHeads && open > 0){
+    // seats freed by declines (or never filled): invite from the B list instead of lowering the guest count
+    sync.append(document.createTextNode(`${expected} ${expected === 1 ? "person" : "people"} on your A list ${expected === 1 ? "is" : "are"} attending or awaiting a reply, ${open} under your ${settings.guests}-guest target${no ? " (" + no + " declined)" : ""}. You can invite up to ${open} from your B list. `),
+      linkBtn("Show the B list", "", () => { gUi.filter = "b"; gUi.side = "all"; gUi.group = "all"; renderAll(); }));
+    sync.hidden = false;
+  } else if (expected > 0 && expected <= 3000 && expected !== settings.guests){
     sync.append(document.createTextNode(`Your cost estimates assume ${settings.guests} guests. This list has ${expected} attending or awaiting a reply. `),
       linkBtn(`Use ${expected} for estimates`, "", () => { settings.guests = expected; sDirty.add("guests"); queueSettings(0); doRender(); toast("Cost estimates now use " + expected + " guests."); }));
     sync.hidden = false;
@@ -3413,35 +3439,36 @@ function renderGuests(){
   const gb = $("g-groups"); gb.replaceChildren();
   // each group counts the people named on the list; the extra seats are counted once, as plus ones, so the counts add up to everyone invited
   const chip = (label, n, key, title) => { const b = el("button", "g-gchip", label + " " + n); b.type = "button"; b.dataset.ggroup = key; b.setAttribute("aria-pressed", String(gUi.group === key)); if (title) b.title = title; gb.append(b); };
-  const named = g => namedCount(g.name, g.party);
+  const named = g => namedCount(g.name, g.party), base = gUi.filter === "b" ? BL : A;
   let namedAll = 0;
-  for (const grp of G_GROUPS){ const n = all.filter(g => g.group === grp).reduce((s, g) => s + named(g), 0); namedAll += n; if (n) chip(grp, n, grp); }
-  const plus = total - namedAll;
+  for (const grp of G_GROUPS){ const n = base.filter(g => g.group === grp).reduce((s, g) => s + named(g), 0); namedAll += n; if (n) chip(grp, n, grp); }
+  const plus = (gUi.filter === "b" ? bHeads : total) - namedAll;
   if (plus > 0) chip("Plus ones", plus, "plus", "The extra seats on invitations, for the people your guests bring");
   $("g-gfilter").value = gUi.group === "plus" ? "all" : gUi.group; $("g-sfilter").value = gUi.side; $("g-sort").value = gUi.sort;
   const q = ui.q.trim().toLowerCase();
-  const shown = all.filter(g => (gUi.filter === "all" || g.rsvp === gUi.filter) && (gUi.group === "all" || g.group === gUi.group || (gUi.group === "plus" && g.party > namedCount(g.name, g.party))) && (gUi.side === "all" || g.side === gUi.side) && (!q || (g.name + " " + g.group + " " + g.table + " " + g.meal + " " + g.notes + " " + G_SIDE_LABEL[g.side]).toLowerCase().includes(q)));
+  const pool = q ? all : gUi.filter === "b" ? BL : A;
+  const shown = pool.filter(g => (q || gUi.filter === "all" || gUi.filter === "b" || g.rsvp === gUi.filter) && (gUi.group === "all" || g.group === gUi.group || (gUi.group === "plus" && g.party > namedCount(g.name, g.party))) && (gUi.side === "all" || g.side === gUi.side) && (!q || (g.name + " " + g.group + " " + g.table + " " + g.meal + " " + g.notes + " " + G_SIDE_LABEL[g.side]).toLowerCase().includes(q)));
   if (gUi.sort !== "name") shown.sort((a, b) => G_CMP[gUi.sort](a, b));
   const list = $("g-list"); list.replaceChildren(...shown.map(guestRow));
   list.hidden = shown.length === 0;
   const em = $("g-empty"); em.hidden = shown.length > 0; em.replaceChildren();
-  if (!shown.length){ em.insertAdjacentHTML("afterbegin", icon("guests")); em.append(document.createTextNode(all.length ? "No guests match. Clear the search or choose All." : "No guests yet. Add the first name above, or paste a whole list.")); }
+  if (!shown.length){ em.insertAdjacentHTML("afterbegin", icon("guests")); em.append(document.createTextNode(gUi.filter === "b" && !BL.length && !q ? "No one on the B list yet. Choose B list under List when you add a guest, or open a guest and change their list." : all.length ? "No guests match. Clear the search or choose All." : "No guests yet. Add the first name above, or paste a whole list.")); }
   if (focusKey){ const [gid, gf] = focusKey.split("|"); const n = document.getElementById("g-" + gid + "-" + gf); if (n) n.focus({preventScroll:true}); }
 }
 $("g-add").addEventListener("submit", e => {
   e.preventDefault();
   const party = Math.min(20, Math.max(1, parseInt($("g-party").value, 10) || 1));
-  const side = $("g-side").value, group = $("g-group").value;
+  const side = $("g-side").value, group = $("g-group").value, glist = $("g-addlist").value === "B" ? "B" : "A";
   let names = gUi.bulk
     ? $("g-bulk").value.split(/\r?\n/).map(s => s.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim()).filter(Boolean)
     : [$("g-name").value.trim()].filter(Boolean);
   if (!names.length){ (gUi.bulk ? $("g-bulk") : $("g-name")).focus(); toast("Type a name first."); return; }
-  let msg = names.length === 1 ? "Guest added." : names.length + " guests added.";
+  let msg = (names.length === 1 ? "Guest added" : names.length + " guests added") + (glist === "B" ? " to the B list." : ".");
   if (names.length > 40){ names = names.slice(0, 40); msg = "Added the first 40 names. Paste the rest in a second batch."; }
   const t = Date.now();
-  names.forEach((name, i) => writeGuest("g" + (t + i).toString(36) + Math.random().toString(36).slice(2, 6), {name:name.slice(0, 120), side, group, rsvp:"pending", party:gUi.bulk ? Math.max(party, namedCount(name, 20)) : party, table:"", meal:"", notes:"", sent:false, created:t + i}));
+  names.forEach((name, i) => writeGuest("g" + (t + i).toString(36) + Math.random().toString(36).slice(2, 6), {name:name.slice(0, 120), side, group, rsvp:"pending", party:gUi.bulk ? Math.max(party, namedCount(name, 20)) : party, table:"", meal:"", notes:"", sent:false, created:t + i, list:glist}));
   $("g-name").value = ""; $("g-bulk").value = ""; $("g-party").value = "1"; gPartyTouched = false;
-  gUi.filter = "all"; if (ui.q){ ui.q = ""; $("q").value = ""; }
+  gUi.filter = glist === "B" ? "b" : "all"; if (ui.q){ ui.q = ""; $("q").value = ""; }
   toast(msg);
   if (!gUi.bulk) $("g-name").focus();
 });
@@ -3472,6 +3499,13 @@ $("g-sort").addEventListener("change", e => { gUi.sort = e.target.value; renderA
 $("g-groups").addEventListener("click", e => { const b = e.target.closest("[data-ggroup]"); if (!b) return; gUi.group = gUi.group === b.dataset.ggroup ? "all" : b.dataset.ggroup; renderAll(); });
 $("g-filter").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; gUi.filter = b.dataset.v; renderAll(); });
 $("g-list").addEventListener("click", e => {
+  const pr = e.target.closest("[data-gprom]");
+  if (pr){
+    const id = pr.dataset.gprom, g = guestMap()[id];
+    writeGuest(id, {list:"A"}); gUi.open.add(id);
+    toast((g && g.name ? g.name : "Guest") + " moved to the A list. Copy their invitation link to send it.");
+    return;
+  }
   const t = e.target.closest("[data-gtoggle]"); if (!t) return;
   const id = t.dataset.gtoggle;
   if (gUi.open.has(id)) gUi.open.delete(id); else gUi.open.add(id);
@@ -4176,8 +4210,8 @@ const exRsvp = k => (G_RSVP.find(x => x[0] === k) || ["", ""])[1];
 function exGuests(){
   const rm = {};
   for (const r of roleList()) if (!r.hidden) for (const m of r.members) (rm[m.id] = rm[m.id] || []).push(r.title);
-  return [["Name","Side","Group","People","Coming","RSVP","Table","Seat","Meal or dietary needs","Notes","Email","Invitation sent","Role","Personal invitation link"],
-    ...guestList().map(g => [g.name, G_SIDE_LABEL[g.side], g.group, g.party, g.rsvp === "yes" ? headCount(g) : "", exRsvp(g.rsvp), g.table, seatLabel(g), g.meal, g.notes, g.email, g.sent ? "Yes" : "No", (rm[g.id] || []).join("; "), guestLink(g)])];
+  return [["Name","Side","Group","List","People","Coming","RSVP","Table","Seat","Meal or dietary needs","Notes","Email","Invitation sent","Role","Personal invitation link"],
+    ...guestList().map(g => [g.name, G_SIDE_LABEL[g.side], g.group, g.list === "B" ? "B list" : "A list", g.party, g.rsvp === "yes" ? headCount(g) : "", exRsvp(g.rsvp), g.table, seatLabel(g), g.meal, g.notes, g.email, g.sent ? "Yes" : "No", (rm[g.id] || []).join("; "), guestLink(g)])];
 }
 function exRoles(){
   return [["Section","Role","People needed","Filled","Who","Waiting for a yes","Notes","Removed from list"],
@@ -4201,7 +4235,7 @@ function exTable(rows){
 function exHtml(){
   const names = $("names").value.trim() || "Our wedding";
   const facts = [["Wedding date", $("date").value], ["Ceremony", $("church").value], ["Reception", $("reception").value], ["Total budget", $("budget").value ? "₱" + $("budget").value : ""]].filter(f => f[1]);
-  const gl = guestList(), heads = f => gl.filter(f).reduce((s, g) => s + g.party, 0);
+  const gl = guestList().filter(g => g.list !== "B"), bl = guestList().filter(g => g.list === "B"), heads = f => gl.filter(f).reduce((s, g) => s + g.party, 0);
   const items = merged().filter(i => !i.hidden);
   const est = items.reduce((s, i) => s + (i.actual != null ? i.actual : i.est != null ? i.est : Math.max(0, suggested(i))), 0);
   const spent = items.reduce((s, i) => s + (i.actual || 0), 0);
@@ -4211,7 +4245,7 @@ function exHtml(){
     ".facts{display:flex;flex-wrap:wrap;gap:6px 28px;margin:8px 0}.facts b{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#647569}.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;vertical-align:top;border-bottom:1px solid #e3eae1;padding:6px 8px}th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#647569;background:#f4f7f2}.none{color:#647569}@media print{body{padding:0}h2{break-after:avoid}tr{break-inside:avoid}}" +
     "</style></head><body><h1>" + exEsc(names) + "</h1><p>Exported " + exEsc(new Date().toLocaleDateString("en-PH", {year:"numeric", month:"long", day:"numeric"})) + "</p>" +
     (facts.length ? "<div class=\"facts\">" + facts.map(f => "<div><b>" + exEsc(f[0]) + "</b>" + exEsc(f[1]) + "</div>").join("") + "</div>" : "") +
-    sec("Guest list", "<p>" + gl.length + " invitations, " + heads(() => true) + " people. Attending " + heads(g => g.rsvp === "yes") + ", awaiting reply " + heads(g => g.rsvp === "pending") + ", declined " + heads(g => g.rsvp === "no") + ".</p>" + exTable(exGuests())) +
+    sec("Guest list", "<p>" + gl.length + " invitations, " + heads(() => true) + " people. Attending " + heads(g => g.rsvp === "yes") + ", awaiting reply " + heads(g => g.rsvp === "pending") + ", declined " + heads(g => g.rsvp === "no") + "." + (bl.length ? " B list: " + bl.length + " invitations, " + bl.reduce((s, g) => s + g.party, 0) + " people, not counted." : "") + "</p>" + exTable(exGuests())) +
     sec("Seating chart", exTable(exSeating())) + sec("Entourage and helpers", exTable(exRoles())) + sec("Suppliers", exTable(exSuppliers())) +
     sec("Checklist and costs", "<p>Estimated total ₱" + Math.round(est).toLocaleString("en-US") + ", spent so far ₱" + Math.round(spent).toLocaleString("en-US") + ".</p>" + exTable(exChecklist())) +
     "</body></html>";
@@ -4302,6 +4336,7 @@ function seatModel(){
   const seats = settings.seats, tabs = new Map(), unseated = [];
   for (const n of settings.tables){ const k = tKey(n); if (k && !tabs.has(k)) tabs.set(k, {key:k, name:n.trim(), guests:[], used:0}); }
   for (const g of guestList()){
+    if (g.list === "B") continue;
     const t = g.table.trim();
     if (!t){ if (g.rsvp !== "no") unseated.push(g); continue; }
     const k = tKey(t); let row = tabs.get(k);
