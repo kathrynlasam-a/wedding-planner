@@ -426,9 +426,10 @@ function dressHtml(inv) {
   const kind = String(inv.dressCode || '').split(/[:.\n]/)[0].trim();
   const dots = String(inv.colors || '').split(',').map(c => {
     const m = /^(.*?)\s*(#[0-9a-f]{6})\s*$/i.exec(c.trim());
-    return m ? '<span title="' + esc(m[1]) + '" style="display:inline-block;width:20px;height:20px;border-radius:50%;background:' + m[2] + ';border:1px solid #d9d4c7;margin:6px 5px 0 0"></span>' : '';
+    return m ? '<span title="' + esc(m[1]) + '" style="display:inline-block;width:13px;height:13px;border-radius:50%;background:' + m[2] + ';margin:0 2px 0 0"></span>' : '';
   }).join('');
-  return (kind ? esc(kind) : '') + (dots ? (kind ? '<br>' : '') + dots : '');
+  // the swatches stay on one line, even on a narrow phone
+  return (kind ? esc(kind) : '') + (dots ? (kind ? '<br>' : '') + '<span style="display:inline-block;white-space:nowrap;margin-top:6px;line-height:13px">' + dots + '</span>' : '');
 }
 function mailHtml(g, inv, title, intro, parts) {
   const link = g.code ? SITE_URL + '#' + g.code : SITE_URL;
