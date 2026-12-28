@@ -322,6 +322,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .look-card{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:var(--lift);display:flex;flex-direction:column}
 .look-card.wide{grid-column:1 / -1}
 .look-art svg{display:block;width:100%;height:auto}
+.look-card.mood{max-width:760px;width:100%;align-self:center}
+.look-card.mood img{display:block;width:100%;height:auto}
+.look-card.mood a{display:block}
+.look-card.mood a:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 .look-card figcaption{padding:10px 14px 12px;font-size:13px;color:var(--ink-2);border-top:1px solid var(--line-2)}
 .inv-wrap{padding:22px;background:var(--surface-2);display:grid;place-items:center}
 .invite{position:relative;width:100%;max-width:300px;min-height:400px;background:var(--inv-bg);color:var(--inv-ink);border-radius:4px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:52px 26px 34px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;text-align:center;overflow:hidden;outline:1px solid var(--inv-accent);outline-offset:-10px}
@@ -840,6 +844,7 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
           <h2 class="gh-title" id="look-title">Wedding look</h2>
           <p class="gh-meta">Choose a style and colors, and the previews redraw right away. Your choices are saved in the planner.</p>
         </div>
+        <figure class="look-card mood"><a href="moodboard.webp?v=1" target="_blank" rel="noopener" aria-label="Open the vision board full size"><img src="moodboard.webp?v=1" width="1199" height="1312" alt="Mark and Kathryn’s wedding vision board, Timeless Garden Elegance: a garden ceremony, a glass hall reception and sunset portraits; forest green, moss green, burgundy, gold and ivory; the bride’s off-shoulder ballgown, the entourage colors, bouquets, stationery, rings, cake and table décor" loading="lazy" decoding="async"></a><figcaption>Your vision board · Timeless Garden Elegance · tap to open it full size</figcaption></figure>
         <div class="look-controls" id="look-controls"></div>
         <div class="look-grid">
           <figure class="look-card wide"><div class="look-art" id="art-group"></div><figcaption id="cap-group"></figcaption></figure>
