@@ -95,7 +95,13 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
 .orn span{flex:1;height:1px;background:currentColor;opacity:.7}
 .orn svg{width:22px;height:22px;flex:none}
 
-/* story */
+/* story: folded away until a guest taps "Read our story" */
+.story-toggle{display:flex;align-items:center;gap:10px;margin:0 auto;padding:12px 24px;border:1px solid var(--gold-line);border-radius:999px;background:transparent;color:var(--ink);font:inherit;font-weight:600;font-size:13.5px;letter-spacing:.16em;text-transform:uppercase;cursor:pointer}
+@media (hover:hover){.story-toggle:hover{background:var(--accent-soft)}}
+.story-toggle svg{width:15px;height:15px;transition:transform .25s}
+.story-toggle[aria-expanded="true"]{margin-bottom:34px}
+.story-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+.story-toggle[hidden]{display:none}
 .story{list-style:none;margin:0;padding:0;position:relative}
 .story::before{content:"";position:absolute;left:11px;top:8px;bottom:8px;width:1px;background:var(--gold-line);opacity:.7}
 .story li{position:relative;padding:0 0 30px 40px}
@@ -356,7 +362,8 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
     <h2 class="sec-h">Our story</h2>
     <div class="orn" aria-hidden="true"><span></span><img src="art/sprig.webp?v=8" alt=""><span></span></div>
     <p class="sec-sub" id="story-intro"></p>
-    <ol class="story" id="story-list"></ol>
+    <button class="story-toggle" id="story-toggle" type="button" aria-expanded="false" aria-controls="story-list"><span>Read our story</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <ol class="story" id="story-list" hidden></ol>
   </section>
 
   <section class="sec wide" id="photos" data-nav="Photos" hidden>
@@ -554,6 +561,20 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
   function fitAll(){ ["i-names", "f-names", "i-date"].forEach(id => fit($(id))); }
   let fitT = 0; window.addEventListener("resize", () => { clearTimeout(fitT); fitT = setTimeout(fitAll, 120); });
 
+  // the story timeline stays folded until a guest asks to read it
+  let storyOpen = false;
+  function setStory(open){
+    storyOpen = open;
+    const tg = $("story-toggle");
+    tg.setAttribute("aria-expanded", String(open));
+    tg.querySelector("span").textContent = open ? "Hide our story" : "Read our story";
+    $("story-list").hidden = !open;
+    if (!open){ const r = tg.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) tg.scrollIntoView({block:"center"}); }
+  }
+  $("story-toggle").addEventListener("click", () => setStory(!storyOpen));
+  // the menu's "Our story" link opens it too
+  document.addEventListener("click", e => { if (!storyOpen && e.target.closest && e.target.closest('a[href="#story"]')) setStory(true); });
+
   /* ---- helpers for the Invite tab ---- */
   // rows named story1, story2… come back as a list, each split on " | "
   const list = (inv, prefix) => Object.keys(inv).map(k => [k, new RegExp("^" + prefix + "(\\d+)$", "i").exec(k)]).filter(x => x[1])
@@ -677,6 +698,7 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
       sl.append(li);
     }
     $("story").hidden = !st.length && !inv.storyIntro;
+    $("story-toggle").hidden = !st.length; sl.hidden = !storyOpen || !st.length;
 
     // photos
     const g = $("gallery"); g.replaceChildren();
