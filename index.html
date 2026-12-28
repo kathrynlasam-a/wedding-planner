@@ -796,7 +796,7 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
   const CACHE = "inv-cache";
   const readCache = () => { try { const c = JSON.parse(localStorage.getItem(CACHE) || "null"); return c && c.invite && (c.code || "") === (code || "") ? c : null; } catch (e) { return null; } };
   const writeCache = j => { try { localStorage.setItem(CACHE, JSON.stringify({invite:j.invite || {}, guest:j.guest || null, code:code || ""})); } catch (e) {} };
-  let replyTouched = false;
+  let replyTouched = false, lastCheck = 0, checking = false;
   document.addEventListener("input", e => { if (e.target.closest && e.target.closest("#rsvp, #find")) replyTouched = true; });
 
   async function open(p, fromGate){
@@ -817,7 +817,7 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
         $("f-err").textContent = "We couldn’t find the invitation for this link. Please type the code from your invitation below.";
       }
       store.del("inv-me");   // older pages remembered a name; replies now need the invitation's own code
-      writeCache(j);
+      writeCache(j); lastCheck = Date.now();
     } catch (e) {
       const bad = e.code === "passphrase" || e.code === "code";
       if (p && e.code === "passphrase"){ pass = ""; store.del("inv-pass"); }
@@ -828,6 +828,22 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
     btn.disabled = false; btn.textContent = "Open invitation";
   }
   $("gate-form").addEventListener("submit", e => { e.preventDefault(); const v = $("pass").value.trim(); if (v) open(v, true); });
+  // A tab left open, or the invitation saved to a phone's home screen, doesn't reload when the guest comes back to it,
+  // so it asks the sheet again whenever it's back on screen after a minute or more away.
+  async function refresh(){
+    if (checking || $("site").hidden || (!pass && !code)) return;
+    checking = true; lastCheck = Date.now();
+    try {
+      const j = await call({action:"invite", passphrase:pass}), saved = readCache();
+      if (!saved || JSON.stringify(saved.invite) !== JSON.stringify(j.invite || {})) show(j.invite || {}, true);
+      if (j.guest && !replyTouched && (!saved || JSON.stringify(saved.guest) !== JSON.stringify(j.guest))) welcome(j.guest);
+      writeCache(j);
+    } catch (e) {} finally { checking = false; }
+  }
+  const comeBack = () => { if (document.visibilityState === "visible" && lastCheck && Date.now() - lastCheck > 60000) refresh(); };
+  document.addEventListener("visibilitychange", comeBack);
+  window.addEventListener("focus", comeBack);
+  window.addEventListener("pageshow", e => { if (e.persisted) comeBack(); });
   if (code || pass) open(pass, false);
   // wake the sheet's script while the guest types the passphrase, so opening is quicker
   else if (API){ try { fetch(API, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({action:"ping"})}).catch(() => {}); } catch (e) {} }
