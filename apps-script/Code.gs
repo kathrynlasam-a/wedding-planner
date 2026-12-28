@@ -186,11 +186,13 @@ function longDate(iso) {
 }
 // The invitation's text is kept for an hour so guests' pages answer quickly;
 // editing the Sheet or saving from the planner clears it straight away.
+// The saved copy also remembers the revision in _meta!A1, so a change made outside the Sheet's
+// own editor (another app writing to it) only needs that cell bumped to show up at once.
 function inviteCached() {
-  const c = CacheService.getScriptCache(), hit = c.get('invite');
-  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  const c = CacheService.getScriptCache(), hit = c.get('invite'), rev = getRev();
+  if (hit) { try { const h = JSON.parse(hit); if (h && h.rev === rev && h.v) return h.v; } catch (e) {} }
   const v = readInvite();
-  try { c.put('invite', JSON.stringify(v), 3600); } catch (e) {}
+  try { c.put('invite', JSON.stringify({rev: rev, v: v}), 3600); } catch (e) {}
   return v;
 }
 function clearInviteCache() { try { CacheService.getScriptCache().removeAll(['invite', 'guests', 'replies']); } catch (e) {} }
