@@ -207,12 +207,12 @@ footer .names{font-size:44px;color:var(--ink)}
   background:radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--forest) 70%,#3d5a2e) 0%,var(--forest) 70%);}
 .gate-wrap>.card{width:100%;max-width:480px}
 .framed{position:relative;box-shadow:var(--shadow),inset 0 0 0 6px var(--surface),inset 0 0 0 7px color-mix(in srgb,var(--gold-line) 60%,transparent)}
-.gate-card{position:relative;padding:40px 30px 32px;box-shadow:0 24px 60px rgba(0,0,0,.35),inset 0 0 0 8px var(--surface),inset 0 0 0 9px var(--gold-line),inset 0 0 0 12px var(--surface),inset 0 0 0 13px color-mix(in srgb,var(--gold-line) 50%,transparent)}
+.gate-card{position:relative;padding:40px 30px 32px;box-shadow:0 24px 60px rgba(0,0,0,.35),inset 0 0 0 8px var(--surface),inset 0 0 0 9px color-mix(in srgb,var(--gold-line) 75%,transparent)}
 /* the flower corners: the couple's watercolour arrangement, bottom left, and turned round at top right */
 .flora{position:absolute;pointer-events:none;z-index:1;height:auto}
-.gate-card{--fw:clamp(250px,74vw,380px);padding-top:calc(var(--fw) * .08 + 30px);padding-bottom:calc(var(--fw) * .27 + 20px)}
+.gate-card{--fw:clamp(230px,66vw,340px);padding-top:36px;padding-bottom:calc(var(--fw) * .27 + 20px)}
+.gate-rule{width:56px;height:1px;margin:18px auto 20px;background:var(--gold-line)}
 .flora.bl{width:var(--fw);left:calc(var(--fw) * -.09);bottom:calc(var(--fw) * -.1)}
-.flora.tr{width:calc(var(--fw) * .78);right:calc(var(--fw) * -.07);top:calc(var(--fw) * -.08);transform:rotate(180deg)}
 .gate-card>*:not(.flora){position:relative;z-index:2}
 .garland{display:block;width:min(460px,100%);height:auto;aspect-ratio:1200/218;margin:14px auto 8px}
 .hero{position:relative;overflow:hidden;max-width:820px}
@@ -273,11 +273,11 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
 <body>
 <div class="gate-wrap" id="gate">
   <section class="card gate-card">
-    <img class="flora tr" src="art/corner.webp?v=5" alt="" aria-hidden="true"><img class="flora bl" src="art/corner.webp?v=5" alt="" aria-hidden="true">
+    <img class="flora bl" src="art/corner.webp?v=5" alt="" aria-hidden="true">
     <picture><source srcset="monogram-dark.png?v=7" media="(prefers-color-scheme: dark)"><img class="crest" src="monogram-light.png?v=7" width="220" height="220" alt="M and K monogram"></picture>
     <p class="eyebrow">Wedding invitation</p>
     <h1 class="gate-h">You are invited</h1>
-    <div class="orn" aria-hidden="true" style="margin:16px auto 18px"><span></span><img src="art/sprig.webp?v=5" alt=""><span></span></div>
+    <div class="gate-rule" aria-hidden="true"></div>
     <p class="lead">Enter the passphrase from your invitation to see the details and RSVP.</p>
     <form id="gate-form" autocomplete="off">
       <label for="pass">Passphrase</label>
