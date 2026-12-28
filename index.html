@@ -418,106 +418,53 @@ footer .names{font-family:var(--script);font-size:48px;white-space:normal}
 @media(prefers-reduced-motion:reduce){.btn{transition:none}}
 
 
-/* Refined botanical accents anchored to stationery borders */
-.hero-frame>.hero-botanical{display:none!important}
-.hero-frame{padding-bottom:39px}
-.crest-medallion{width:154px;height:154px;margin:0 auto 17px;background:#fff9ec;border:1px solid #c7a66b;border-radius:50%;padding:9px;box-shadow:0 0 0 4px #d7bd8352;display:grid;place-items:center}
-.crest-medallion .crest{width:100%;height:auto;margin:0}
-.hero .hero-rule{display:flex;align-items:center;gap:11px;width:min(265px,78%);height:auto;background:none;margin:0 auto 10px}
+/* Final restrained botanical composition */
+html,body{width:100%;max-width:100%;overflow-x:hidden}
+#site{width:100%;max-width:100%;min-width:0;background:var(--ground)}
+.gate-wrap{background:#20392a}
+.gate-card{padding-bottom:95px}
+.gate-card>.gate-botanical{width:168px;height:auto;bottom:11px;left:11px;opacity:1;z-index:0}
+.hero{background:#20392a}
+.hero-frame{min-height:0;padding:41px 38px 41px}
+.hero .crest{width:149px;height:auto;margin:0 auto 16px}
+.hero .names{margin-bottom:15px}
+.hero .hero-rule{display:flex;align-items:center;gap:10px;background:none;height:auto;max-width:245px;width:80%;margin:0 auto 13px}
 .hero .hero-rule::before{display:none}
 .hero-rule span{height:1px;background:#c7a665;flex:1}
-.hero-rule img{width:166px;height:auto;flex:none}
-.hero .names{margin-bottom:10px}
-.gate-card{padding-bottom:104px}
-.gate-card>.gate-botanical{width:200px;height:auto;bottom:10px;left:10px;opacity:1;z-index:0}
-.gate-card .orn{max-width:138px}
-.orn.floral-orn{max-width:310px;gap:11px;margin:12px auto 23px;color:var(--gold-line)}
-.orn.floral-orn::after{display:none}
-.orn.floral-orn img{display:block;width:min(185px,55vw);height:auto;aspect-ratio:auto;flex:none}
-.orn.floral-orn span{min-width:15px}
-.verse{padding:32px 46px 78px;isolation:isolate;overflow:hidden}
-.verse .verse-botanical{position:absolute;width:150px;height:auto;left:7px;bottom:7px;z-index:-1;pointer-events:none}
-.verse .verse-botanical.right{left:auto;right:7px;bottom:7px;transform:scaleX(-1)}
-#attire{position:relative;isolation:isolate;overflow:hidden;padding-bottom:48px}
-#attire .attire-botanical{position:absolute;right:8px;bottom:8px;width:150px;height:auto;transform:scaleX(-1);pointer-events:none;z-index:-1}
-#party{position:relative}
-#party .party{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:24px 12px}
-#rsvp-sec>.orn.floral-orn{color:#dbbd81}
-footer .footer-crest-wrap{width:110px;height:110px;border:1px solid #c7a66b;background:#fff9ec;border-radius:50%;margin:0 auto 14px;padding:7px;box-shadow:0 0 0 3px #d7bd8352;display:grid;place-items:center}
-footer .footer-crest{width:100%;height:auto;margin:0}
-footer .footer-botanical{width:163px;height:auto;margin:4px auto 8px}
-@media(max-width:720px){
- .hero-frame{padding-bottom:29px}
- .crest-medallion{width:131px;height:131px;padding:8px;margin-bottom:15px}
- .hero .hero-rule{margin:0 auto 13px;width:min(232px,81%)}
- .hero-rule img{width:143px}
- .gate-card>.gate-botanical{width:171px;bottom:9px;left:9px}
- .gate-card{padding-bottom:92px}
- .orn.floral-orn{max-width:265px;margin-bottom:22px}
- .orn.floral-orn img{width:min(165px,51vw)}
- .verse{padding:28px 24px 72px}
- .verse .verse-botanical{width:124px}
- .verse .verse-botanical.right{display:none}
- #attire{padding-bottom:67px}
- #attire .attire-botanical{width:118px}
-}
-
-
-/* Woodland backdrop: fewer individual ornaments, airy leaf borders. */
-html,body{width:100%;max-width:100%;overflow-x:hidden}
-#site{width:100%;max-width:100%;min-width:0;position:relative;isolation:isolate;background:var(--ground)}
-#site::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
- background:url("art/forest-frame.webp") center 48% / cover no-repeat;opacity:.54}
-@media(prefers-color-scheme:dark){#site::before{opacity:.68}}
-.gate-wrap{isolation:isolate;background:radial-gradient(ellipse at 50% 8%,#456345 0%,#243e2d 43%,#142719 100%)}
-.gate-wrap::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
- background:url("art/forest-frame.webp") center 48% / cover no-repeat;opacity:.9}
-.gate-card{padding-bottom:37px}
-.hero{background:radial-gradient(ellipse at 50% -34%,#4b6348 0%,#243d2e 50%,#192f23 100%)}
-.hero-frame{isolation:isolate;max-width:1040px;padding-bottom:36px}
-.hero-frame::after{content:"";position:absolute;inset:8px;z-index:-1;pointer-events:none;
- background:url("art/forest-frame.webp") center 55% / cover no-repeat;opacity:.94}
-.hero .crest{width:145px;height:auto;margin:0 auto 15px}
-.hero .hero-rule{margin:0 auto 14px;max-width:262px}
-.hero-rule img{width:clamp(154px,45vw,184px);height:auto}
-.sec{width:min(100%,780px);min-width:0;max-width:100%;position:relative;overflow-wrap:break-word}
+.hero-rule img{width:176px;height:auto;flex:none}
+.sec{width:min(100%,780px);min-width:0;max-width:100%;overflow-wrap:break-word}
 .sec.wide{width:min(100%,1050px)}
 .sec-sub,.welcome-text,.dress,.party,.story,.grid,.faq,.rsvp-card{min-width:0;max-width:100%}
 .sec-sub{max-width:640px}
 .welcome-text{max-width:680px}
-.dress{max-width:640px;margin-inline:auto}
-.orn.floral-orn{max-width:285px}
-.orn.floral-orn img{width:min(190px,55vw);height:auto}
-.verse{padding:30px 30px 28px}
-#attire{background:var(--surface);border:1px solid var(--line);width:min(calc(100% - 32px),780px);padding:37px 30px 39px;border-radius:2px}
+.dress{max-width:640px}
+.orn{max-width:145px}
+.orn.floral-orn{max-width:255px;gap:10px;margin:11px auto 24px}
+.orn.floral-orn::after{display:none}
+.orn.floral-orn img{display:block;width:min(177px,52vw);height:auto;aspect-ratio:auto;flex:none}
+.orn.floral-orn span{min-width:15px}
+.verse{padding:31px 31px 28px}
+#attire{background:var(--surface);border:1px solid var(--line);width:min(calc(100% - 32px),780px);padding:37px 25px 38px;border-radius:2px}
 #attire .orn{max-width:124px;margin-bottom:22px}
-#attire .swatches{margin-inline:auto}
-#party .party{padding-inline:6px}
 #rsvp-sec{width:100%;max-width:none}
 .rsvp-card{width:min(100%,560px)}
-footer{position:relative;isolation:isolate}
-footer::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
- background:url("art/forest-frame.webp") center 55% / cover no-repeat;opacity:.44}
-footer .footer-crest{width:102px;height:auto;margin:0 auto 12px}
+footer .footer-crest{margin:0 auto 12px;width:102px;height:auto}
 @media(max-width:720px){
- #site::before{background-size:100% 100%;background-position:center;opacity:.32}
- @media(prefers-color-scheme:dark){#site::before{opacity:.40}}
- .gate-wrap::before{background-size:100% 100%;opacity:.88}
- .gate-card{padding-bottom:35px}
- .hero-frame::after{background-size:100% 100%;opacity:.8;inset:6px}
- .hero-frame{padding-bottom:28px}
- .hero .crest{width:118px;margin-bottom:12px}
+ .gate-card{padding-bottom:85px}
+ .gate-card>.gate-botanical{width:145px;bottom:9px;left:9px}
+ .hero-frame{padding:27px 18px 31px}
+ .hero .crest{width:118px;margin-bottom:13px}
+ .hero .names{margin-bottom:12px}
  .hero-rule img{width:min(155px,48vw)}
- .sec{padding-left:clamp(19px,6vw,26px);padding-right:clamp(19px,6vw,26px)}
+ .sec{padding-left:clamp(20px,6vw,26px);padding-right:clamp(20px,6vw,26px)}
  .sec-h{max-width:100%;overflow-wrap:break-word}
  .sec-sub{width:100%;font-size:16px;text-align:center}
  .story li,.story li:nth-child(even){min-width:0;overflow-wrap:break-word}
  .verse{padding:26px 22px}
  #attire{padding:31px 14px 32px;width:calc(100% - 28px)}
  #attire .dress{font-size:23px}
- #party .party{padding-inline:2px}
  #rsvp-sec{padding:37px 16px 39px}
- footer::before{background-size:100% 100%}
+ .orn.floral-orn img{width:min(167px,51vw)}
 }
 
 </style>
@@ -532,7 +479,7 @@ footer .footer-crest{width:102px;height:auto;margin:0 auto 12px}
 <body>
 <div class="gate-wrap" id="gate">
   <section class="card gate-card">
-    
+    <img class="gate-botanical" src="art/botanical-corner.webp" alt="" aria-hidden="true" width="1050" height="700">
     
     <img class="crest" src="monogram-light.png?v=7" width="220" height="220" alt="M and K monogram">
     <p class="eyebrow">Wedding invitation</p>
@@ -585,7 +532,6 @@ footer .footer-crest{width:102px;height:auto;margin:0 auto 12px}
       <svg class="verse-orn" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 3h2v6h6v2h-6v10h-2V11H5V9h6z"/></svg>
       <blockquote id="verse-text"></blockquote>
       <figcaption id="verse-ref"></figcaption>
-      
     </figure>
   </section>
 
@@ -615,7 +561,6 @@ footer .footer-crest{width:102px;height:auto;margin:0 auto 12px}
     <div class="orn" aria-hidden="true"><span></span><span></span></div>
     <p class="dress" id="dress"></p>
     <div class="swatches" id="swatches" role="group" aria-label="Our wedding colors"></div>
-    
   </section>
 
   <section class="sec" id="party" data-nav="Entourage" hidden>
@@ -733,7 +678,6 @@ footer .footer-crest{width:102px;height:auto;margin:0 auto 12px}
 
   <footer>
     <img class="footer-crest" src="monogram-dark.png?v=7" width="102" height="102" alt="M and K monogram">
-    
     
     <p class="names" id="f-names"></p>
     <p id="f-date" style="margin:0"></p>
