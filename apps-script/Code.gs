@@ -286,61 +286,44 @@ function guestAction(req) {
     const inv = inviteCached();
     return out(me ? {ok: true, invite: inv, guest: guestInfo(me, inv)} : {ok: true, invite: inv});
   }
+  // Guests find their invitation only by its own code (from their personal link or printed invitation),
+  // never by a name, so nobody can open or answer someone else's invitation.
   if (req.action === 'lookup') {
-    const f = findGuest(req.name);
-    if (f.error) return out({ok: false, error: f.error, code: f.code});
-    return out({ok: true, guest: guestInfo(f)});
+    if (!me) return out({ok: false, error: 'Please type the invitation code from your invitation, or open your personal link.', code: 'lookup'});
+    return out({ok: true, guest: guestInfo(me)});
   }
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    // An RSVP must name an invitation from the guest list, and can't use more seats than it has.
-    const docs = readTable(TABS.guests), g = docs[String((req.rsvp || {}).id || '')];
-    if (!g || !g.name || String(g.list || '') === 'B') return out({ok: false, error: 'Please find your invitation first.', code: 'lookup'});
+    // An RSVP must come with that invitation's own code, and can't use more seats than it has.
+    if (!me || String((req.rsvp || {}).id || '') !== me.id) return out({ok: false, error: 'Please find your invitation with the invitation code first.', code: 'lookup'});
+    const docs = readTable(TABS.guests), g = docs[me.id];
+    if (!g || !g.name || String(g.list || '') === 'B' || String(g.code || '').toLowerCase() !== String(req.code || '').trim().toLowerCase()) return out({ok: false, error: 'Please find your invitation with the invitation code first.', code: 'lookup'});
     const seats = guestSeats(g);
     const c = cleanRsvp(req.rsvp, seats);
     c.name = clip(g.name, 120);
     if (!c.attending) return out({ok: false, error: 'Please choose whether you can come.'});
     if (c.attending === 'Yes' && !c.email && !String(g.email || '')) return out({ok: false, error: 'Please type your email so we can send you the details.'});
     const status = saveRsvp(c);
-    markGuest(String(req.rsvp.id), c.attending === 'Yes' ? 'yes' : 'no');
+    markGuest(me.id, c.attending === 'Yes' ? 'yes' : 'no');
     // how many are actually coming, so the planner frees any seats they won't use
-    setGuestField(String(req.rsvp.id), 'coming', c.attending === 'Yes' ? c.guests : 0);
-    if (c.email) setGuestField(String(req.rsvp.id), 'email', c.email);
+    setGuestField(me.id, 'coming', c.attending === 'Yes' ? c.guests : 0);
+    if (c.email) setGuestField(me.id, 'email', c.email);
     const mailTo = c.email || String(g.email || '');
-    if (c.attending === 'Yes' && mailTo) { try { mailDetails(Object.assign({id: String(req.rsvp.id)}, g, {email: mailTo}), c); } catch (e) {} }
+    if (c.attending === 'Yes' && mailTo) { try { mailDetails(Object.assign({id: me.id}, g, {email: mailTo}), c); } catch (e) {} }
     // once they accept, they can see their table and seat straight away
     const show = c.attending === 'Yes' && seatsOpen();
     return out({ok: true, status: status, seats: seats, table: show ? clip(g.table, 40) : '', seat: show && g.table ? parseInt(g.seat, 10) || 0 : 0});
   } finally { lock.releaseLock(); }
 }
 
-// Finding a guest by name: every word they type must be in one guest-list entry.
-// Short words and titles are ignored, and at least two words are needed, so the
-// list can't be browsed one letter at a time. Only the matching entry comes back.
+// Names compared word by word (accents, titles and short words ignored), for matching replies to guests.
 const NAME_SKIP = ['and', 'mr', 'mrs', 'ms', 'miss', 'dr', 'jr', 'sr', 'the', 'family', 'fam', 'of'];
 function nameWords(s) {
   return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(w => w.length > 1 && NAME_SKIP.indexOf(w) < 0);
 }
 function guestSeats(g) { const n = parseInt(g.party, 10); return n >= 1 && n <= 20 ? n : 1; }
-function findGuest(typed) {
-  const want = nameWords(typed);
-  if (want.length < 2) return {error: 'Please type your first and last name.', code: 'short'};
-  const docs = guestDocs(), hits = [];
-  Object.keys(docs).forEach(id => {
-    const g = docs[id]; if (!g || !g.name || String(g.list || '') === 'B') return;   // B-list guests aren't invited yet
-    const have = nameWords(g.name);
-    if (want.every(w => have.indexOf(w) >= 0)) hits.push({id: id, name: String(g.name), seats: guestSeats(g), table: clip(g.table, 40), seat: parseInt(g.seat, 10) || 0, rsvp: String(g.rsvp || ''), email: String(g.email || '')});
-  });
-  if (hits.length === 1) return hits[0];
-  if (hits.length > 1) {
-    const exact = hits.filter(h => nameWords(h.name).join(' ') === want.join(' '));
-    if (exact.length === 1) return exact[0];
-    return {error: 'More than one invitation matches that name. Please type your full name as it appears on your invitation.', code: 'many'};
-  }
-  return {error: 'We couldn\u2019t find that name on our guest list. Please type it as it appears on your invitation, or message us.', code: 'notfound'};
-}
 // A guest's earlier reply, so the invitation can show it: whether they're coming, how many, when, and the
 // names of the people they're bringing (so their seats can be shown). Their dietary needs and message are never sent back.
 function findReply(g) {

@@ -372,9 +372,9 @@ footer{--lf1:#7FA866;--lf2:#B4CB6E;--lf3:#5D7A4E;--stem:#9DB884;--vein:rgba(0,0,
       <form id="find" novalidate>
         <p class="rsvp-note" id="rsvp-note" hidden></p>
         <p class="small" id="i-rsvpby"></p>
-        <label for="f-name">Type your first and last name</label>
-        <input id="f-name" type="text" maxlength="120" autocomplete="name" placeholder="e.g. Maria Santos" aria-describedby="f-hint" required>
-        <p class="hint" id="f-hint">We’ll find your invitation on our guest list. If you’re invited with your partner or family, any one of your names works.</p>
+        <label for="f-name">Your invitation code</label>
+        <input id="f-name" type="text" maxlength="300" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="e.g. maria-7k2qhx" aria-describedby="f-hint" required>
+        <p class="hint" id="f-hint">It’s on your invitation, and it’s the last part of your personal link. Each invitation has its own code, so only you can reply for yours.</p>
         <p id="f-err" class="err" role="alert"></p>
         <button class="btn block" type="submit" id="f-btn">Find my invitation</button>
       </form>
@@ -384,7 +384,7 @@ footer{--lf1:#7FA866;--lf2:#B4CB6E;--lf3:#5D7A4E;--stem:#9DB884;--vein:rgba(0,0,
           <p class="who-name" id="who-name"></p>
           <p class="who-seats" id="who-seats"></p>
           <p class="who-replied" id="who-replied" hidden></p>
-          <button type="button" class="linkbtn" id="not-me">Not you? Search again</button>
+          <button type="button" class="linkbtn" id="not-me">Not you? Use your own code</button>
         </div>
         <label id="r-att-l" style="margin-bottom:8px">Can you come?</label>
         <div class="seg" role="radiogroup" aria-labelledby="r-att-l">
@@ -731,11 +731,9 @@ footer{--lf1:#7FA866;--lf2:#B4CB6E;--lf3:#5D7A4E;--stem:#9DB884;--vein:rgba(0,0,
       else if (code && code === fromLink){
         // a personal link that doesn't match anyone (mistyped, or the guest was removed): say so, and let them search instead
         code = ""; store.del("inv-code");
-        $("f-err").textContent = "We couldn’t find the invitation for this link. Please type your name below.";
+        $("f-err").textContent = "We couldn’t find the invitation for this link. Please type the code from your invitation below.";
       }
-      else if (store.get("inv-me")){
-        try { const k = await call({action:"lookup", passphrase:pass, name:store.get("inv-me")}); legacy = false; welcome(k.guest); } catch (x) { store.del("inv-me"); }
-      }
+      store.del("inv-me");   // older pages remembered a name; replies now need the invitation's own code
     } catch (e) {
       if (p && e.code !== "code"){ pass = ""; store.del("inv-pass"); }
       if (fromGate || e.code === "code") err.textContent = e.message;
@@ -808,17 +806,23 @@ footer{--lf1:#7FA866;--lf2:#B4CB6E;--lf3:#5D7A4E;--stem:#9DB884;--vein:rgba(0,0,
   $("find").addEventListener("submit", async e => {
     e.preventDefault();
     const err = $("f-err"), btn = $("f-btn"); err.textContent = "";
-    const name = $("f-name").value.trim();
-    if (!name){ err.textContent = "Please type your name."; $("f-name").focus(); return; }
-    btn.disabled = true; btn.textContent = "Searching…";
+    // a whole personal link pasted in works too: only the part after # counts
+    let typed = $("f-name").value.trim().toLowerCase();
+    if (typed.indexOf("#") >= 0) typed = typed.slice(typed.lastIndexOf("#") + 1);
+    typed = typed.replace(/\s+/g, "");
+    if (!typed){ err.textContent = "Please type the code from your invitation."; $("f-name").focus(); return; }
+    if (!CODE_RE.test(typed)){ err.textContent = "That doesn’t look like an invitation code. Please check your invitation, or message us."; $("f-name").focus(); return; }
+    btn.disabled = true; btn.textContent = "Finding…";
+    const before = code;
     try {
-      const j = await call({action:"lookup", passphrase:pass, name});
-      legacy = false; startReply(j.guest); store.set("inv-me", name);
-      seatView(j.guest);   // their seat follows whoever just found their invitation
+      code = typed;
+      const j = await call({action:"invite", passphrase:pass});
+      if (j.guest && j.guest.id){ store.set("inv-code", code); welcome(j.guest); }
+      else { code = before; err.textContent = "We couldn’t find an invitation with that code. Please check it, or message us."; }
     } catch (x) {
-      // an older server without guest-list checks: reply without a seat limit
-      if (/Please enter your name/.test(x.message)){ legacy = true; startReply({id:"", name, seats:20}); }
-      else err.textContent = x.message;
+      // opened from a personal link (no passphrase): a wrong code mustn't forget the link that works
+      code = before; if (before) store.set("inv-code", before);
+      err.textContent = x.code === "code" ? "We couldn’t find an invitation with that code. Please check it, or message us." : x.message;
     }
     btn.disabled = false; btn.textContent = "Find my invitation";
   });
@@ -929,8 +933,8 @@ footer{--lf1:#7FA866;--lf2:#B4CB6E;--lf3:#5D7A4E;--stem:#9DB884;--vein:rgba(0,0,
     upFiles = []; $("u-files").value = ""; $("u-pick-t").textContent = "Choose more photos"; $("u-picked").textContent = "You can choose several at once.";
   });
 
-  // back to the name search, for another invitation
-  function searchAgain(forget){ if (forget === true) store.del("inv-me"); guest = null;
+  // back to the code box, for another invitation
+  function searchAgain(forget){ if (forget === true){ store.del("inv-me"); store.del("inv-code"); code = ""; } guest = null;
     seatView(null); $("rsvp").hidden = true; $("done").hidden = true; $("find").hidden = false; $("f-err").textContent = ""; $("f-name").value = ""; $("f-name").focus(); }
   $("not-me").addEventListener("click", () => searchAgain(true));
 
@@ -950,7 +954,7 @@ footer{--lf1:#7FA866;--lf2:#B4CB6E;--lf3:#5D7A4E;--stem:#9DB884;--vein:rgba(0,0,
     btn.disabled = true; btn.textContent = "Sending…";
     try {
       const j = await call({action:"rsvp", passphrase:pass, rsvp:{
-        id:guest.id, name:guest.name, attending:att(), guests:att() === "yes" ? count() : 0, who:askWho() ? $("r-who").value.trim() : count() < 2 ? ($("f-name").value.trim() || guest.name) : namesKnown() ? guest.name : plusOnes() ? ($("r-who").value.trim() ? guest.name + "\n" + $("r-who").value.trim() : "") : $("r-who").value, diet:$("r-diet").value, message:$("r-msg").value, email:att() === "yes" ? em : ""}});
+        id:guest.id, name:guest.name, attending:att(), guests:att() === "yes" ? count() : 0, who:askWho() ? $("r-who").value.trim() : count() < 2 ? guest.name : namesKnown() ? guest.name : plusOnes() ? ($("r-who").value.trim() ? guest.name + "\n" + $("r-who").value.trim() : "") : $("r-who").value, diet:$("r-diet").value, message:$("r-msg").value, email:att() === "yes" ? em : ""}});
       const first = (askWho() && $("r-who").value.trim() ? $("r-who").value.trim() : guest.name).split(/\s+/)[0];
       $("done-msg").textContent = (att() === "yes" ? "We can’t wait to celebrate with you, " : "We’ll miss you, ") + first + ". " + (j.status === "updated" ? "Your reply has been updated." : "Your reply has been received.");
       $("rsvp").hidden = true; $("done").hidden = false;
@@ -965,7 +969,7 @@ footer{--lf1:#7FA866;--lf2:#B4CB6E;--lf3:#5D7A4E;--stem:#9DB884;--vein:rgba(0,0,
         seatView(guest);
       }
     } catch (x) {
-      if (/find your invitation/i.test(x.message)){ $("rsvp").hidden = true; $("find").hidden = false; $("f-err").textContent = x.message; }
+      if (/find your invitation|invitation code|personal link/i.test(x.message)){ $("rsvp").hidden = true; $("find").hidden = false; $("f-err").textContent = x.message; }
       else err.textContent = x.message;
     }
     btn.disabled = false; btn.textContent = guest && guest.reply ? "Update my RSVP" : "Send RSVP";
