@@ -226,7 +226,10 @@ footer .names{font-size:44px;color:var(--ink)}
 .sched li{padding:14px 24px}
 .nav{border-bottom-color:color-mix(in srgb,var(--gold-line) 45%,transparent)}
 .count b{color:var(--accent)}
-.count div{flex:0 1 92px;min-width:66px;padding:10px 6px 8px;border:1px solid color-mix(in srgb,var(--gold-line) 50%,transparent);border-radius:12px;background:var(--surface)}
+.count div{flex:1 1 0;max-width:112px;min-width:0;padding:2px 4px;border-left:1px solid color-mix(in srgb,var(--gold-line) 60%,transparent)}
+.count div:first-child{border-left:0}
+.count{gap:0;flex-wrap:nowrap}
+.count span{display:block;margin-top:6px;white-space:nowrap;letter-spacing:clamp(.06em,.9vw,.16em)}
 footer{margin-top:48px;background:var(--forest);color:color-mix(in srgb,var(--on-forest) 80%,transparent);padding-top:8px}
 footer .names{color:var(--on-forest)}
 footer .garland{margin:0 auto 4px;width:min(360px,86%)}
@@ -237,6 +240,20 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
 .rsvp-jump:hover,.rsvp-jump:focus-visible{background:#D9BB78}
 .hero .cal{gap:6px 14px;margin-top:20px}
 .hero .cal .btn{background:none;border:0;border-radius:0;padding:4px 0;font-size:13.5px;color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-color:var(--gold-line);text-decoration-thickness:1.5px;text-underline-offset:7px}
+
+/* phones held upright: everything in the frame scales with the screen height, so the whole frame fits on one screen */
+@media (max-width:600px) and (orientation:portrait){
+  .hero{padding:clamp(18px,3.2svh,36px) 16px clamp(20px,3.4svh,38px);margin-top:12px;margin-bottom:36px}
+  .hero .crest{width:min(200px,56%,13svh);margin-bottom:clamp(2px,.8svh,10px)}
+  .hero .eyebrow{margin-bottom:clamp(2px,.6svh,10px)}
+  .hero .names{font-size:clamp(38px,min(16vw,6.7svh),84px)}
+  .hero .garland{width:min(460px,100%,44svh);margin:clamp(4px,1svh,14px) auto clamp(2px,.6svh,8px)}
+  .hero .date{font-size:clamp(22px,min(6.4vw,3.4svh),32px)}
+  .hero .count{margin-top:clamp(10px,1.8svh,26px)}
+  .hero .count b{font-size:clamp(28px,min(9vw,4.8svh),48px)}
+  .rsvp-jump{margin-top:clamp(12px,2.2svh,30px);padding:clamp(11px,1.6svh,15px) 0}
+  .hero .cal{margin-top:clamp(6px,1.4svh,20px)}
+}
 
 /* a phone turned sideways: the monogram on the left, the names, date and countdown beside it */
 @media (orientation:landscape) and (max-height:540px){
