@@ -184,13 +184,13 @@ function longDate(iso) {
   if (d.getUTCMonth() !== +m[2] - 1) return '';
   return Utilities.formatDate(d, 'GMT', 'EEEE, MMMM d, yyyy');
 }
-// The invitation's text is kept for a few minutes so guests' pages answer quickly;
+// The invitation's text is kept for an hour so guests' pages answer quickly;
 // editing the Sheet or saving from the planner clears it straight away.
 function inviteCached() {
   const c = CacheService.getScriptCache(), hit = c.get('invite');
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
   const v = readInvite();
-  try { c.put('invite', JSON.stringify(v), 300); } catch (e) {}
+  try { c.put('invite', JSON.stringify(v), 3600); } catch (e) {}
   return v;
 }
 function clearInviteCache() { try { CacheService.getScriptCache().removeAll(['invite', 'guests', 'replies']); } catch (e) {} }
@@ -199,7 +199,7 @@ function cachedJson(key, make) {
   const c = CacheService.getScriptCache(), hit = c.get(key);
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
   const v = make();
-  try { const t = JSON.stringify(v); if (t.length < 95000) c.put(key, t, 300); } catch (e) {}
+  try { const t = JSON.stringify(v); if (t.length < 95000) c.put(key, t, 3600); } catch (e) {}
   return v;
 }
 function guestDocs() { return cachedJson('guests', () => readTable(TABS.guests)); }
@@ -421,6 +421,15 @@ function seatLines(g, reply) {
   for (let i = own; i < used; i++) out.push((others[i - own] || 'Your guest') + ': seat ' + (s + i));
   return out;
 }
+// The dress code in emails: just its first word or phrase ("Formal"), then the colors as small swatches.
+function dressHtml(inv) {
+  const kind = String(inv.dressCode || '').split(/[:.\n]/)[0].trim();
+  const dots = String(inv.colors || '').split(',').map(c => {
+    const m = /^(.*?)\s*(#[0-9a-f]{6})\s*$/i.exec(c.trim());
+    return m ? '<span title="' + esc(m[1]) + '" style="display:inline-block;width:20px;height:20px;border-radius:50%;background:' + m[2] + ';border:1px solid #d9d4c7;margin:6px 5px 0 0"></span>' : '';
+  }).join('');
+  return (kind ? esc(kind) : '') + (dots ? (kind ? '<br>' : '') + dots : '');
+}
 function mailHtml(g, inv, title, intro, parts) {
   const link = g.code ? SITE_URL + '#' + g.code : SITE_URL;
   const row = (k, v) => v ? '<tr><td style="padding:6px 14px 6px 0;color:#6b7a70;vertical-align:top;white-space:nowrap">' + esc(k) + '</td><td style="padding:6px 0;color:#17251d">' + v + '</td></tr>' : '';
@@ -429,7 +438,7 @@ function mailHtml(g, inv, title, intro, parts) {
     row('When', esc(inv.date || '') + (inv.time ? ' at ' + esc(inv.time) : '')) +
     row('Ceremony', place(inv.ceremonyVenue, inv.ceremonyAddress)) +
     row('Reception', inv.receptionVenue ? place(inv.receptionVenue, inv.receptionAddress) : '') +
-    row('Dress code', esc(inv.dressCode || '')) +
+    row('Dress code', dressHtml(inv)) +
     (parts.seat && parts.seat.length ? row('Your seat', parts.seat.map(esc).join('<br>')) : '') +
     '</table>';
   return '<div style="background:#f3f5f1;padding:24px 12px;font-family:Georgia,serif">' +
