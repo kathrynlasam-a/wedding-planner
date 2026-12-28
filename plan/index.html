@@ -153,6 +153,13 @@ button,input,select,textarea{font:inherit;color:inherit}
 .seg button:hover{color:var(--ink)}
 .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .seg button:disabled{opacity:.4;cursor:not-allowed}
+.seg .seg-link{display:inline-flex;align-items:center;padding:6px 12px;border-radius:6px;font-size:14px;color:var(--ink-2);text-decoration:none;white-space:nowrap;flex:none}
+.seg .seg-link:hover{color:var(--ink)}
+.seg .seg-link:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.venue-link{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--lift)}
+.venue-link b{display:block;color:var(--ink);font-size:15px}
+.venue-link span{color:var(--ink-2);font-size:13px}
+.venue-link a.btn{text-decoration:none;flex:none}
 .fact .seg{align-self:flex-start}
 .search{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:0 10px;flex:1 1 200px;min-width:0;max-width:320px;box-shadow:var(--lift)}
 .search:focus-within{border-color:var(--accent)}
@@ -713,6 +720,7 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
       <button type="button" data-v="timeline" aria-pressed="true">Checklist</button>
       <button type="button" data-v="budget" aria-pressed="false">Budget</button>
       <button type="button" data-v="suppliers" aria-pressed="false">Suppliers</button>
+      <a class="seg-link" href="https://claude.ai/artifact/LPePtz9KRFfWpmvWhwTqee" target="_blank" rel="noopener">Venues<span aria-hidden="true">&nbsp;↗</span><span class="sr"> (opens your venue page in a new tab)</span></a>
       <button type="button" data-v="guests" aria-pressed="false">Guests</button>
       <button type="button" data-v="roles" aria-pressed="false">Entourage</button>
       <button type="button" data-v="look" aria-pressed="false">Look</button>
@@ -804,6 +812,7 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
           <h2 class="gh-title" id="supp-title">Suppliers</h2>
           <p class="gh-meta" id="s-meta"></p>
         </div>
+        <div class="venue-link"><div><b>Venues to visit</b><span>Map and route, packages, photos, points, reviews and your visit notes for every venue on your list</span></div><a class="btn btn-primary" href="https://claude.ai/artifact/LPePtz9KRFfWpmvWhwTqee" target="_blank" rel="noopener">Open the venue page<span class="sr"> in a new tab</span></a></div>
         <div class="g-stats" id="s-stats"></div>
         <form class="r-add" id="s-add">
           <label class="f r-title-f"><span>Add a supplier option</span><input id="s-name" maxlength="120" placeholder="For example: Lumina Studios" autocomplete="off"></label>
