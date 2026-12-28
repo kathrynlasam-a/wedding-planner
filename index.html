@@ -77,7 +77,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
 .nav a:hover{color:var(--ink);background:var(--accent-soft)}
 .hero{text-align:center;padding:48px 16px 40px;max-width:720px;margin:0 auto}
 .hero .crest{width:min(220px,60%)}
-.names{margin:6px 0 0;font-family:var(--script);font-weight:400;font-size:clamp(36px,12vw,96px);line-height:1.25;padding:.06em .12em 0;color:var(--ink);white-space:nowrap}
+.names{margin:8px 0 0;font-family:var(--display);font-weight:600;text-transform:uppercase;letter-spacing:.17em;font-size:clamp(30px,5.4vw,52px);line-height:1.2;padding:.08em 0 .04em .17em;color:var(--ink);white-space:nowrap}
 .hero .date{margin:6px 0 0;font-family:var(--display);font-weight:500;font-size:clamp(25px,6.4vw,32px)}
 .hero .time{margin:2px 0 0;color:var(--ink-2)}
 .count{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(10px,4vw,34px);margin:26px 0 0}
@@ -193,13 +193,14 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
 .u-status:empty{display:none}
 .thanks h3{font-family:var(--display);font-style:italic;font-weight:500;font-size:33px;margin:0 0 8px}
 footer{text-align:center;padding:56px 16px max(40px,env(safe-area-inset-bottom));color:var(--muted);font-size:14px}
-footer .names{font-size:44px;color:var(--ink)}
-.names .amp{color:var(--gold-line);padding:0 .12em}
-/* phones: the names stack, with a small gold ampersand between them */
+footer .names{font-size:clamp(20px,5.4vw,30px);color:var(--ink)}
+/* the names in capitals like the logo, with "and" in gold script */
+.names .amp{font-family:var(--script);font-weight:400;text-transform:none;letter-spacing:0;font-size:1.22em;color:var(--gold-line);padding:0 .06em 0 0}
+/* phones: the names stack, with the gold "and" between them */
 @media (max-width:600px){
-  .hero .names{white-space:normal;font-size:clamp(54px,17vw,84px);line-height:1.05;padding-bottom:.12em}
+  .hero .names{white-space:normal;font-size:clamp(30px,11.5vw,56px);line-height:1.08;padding:.1em 0 .1em .17em}
   .hero .names .nm,.hero .names .amp{display:block}
-  .hero .names .amp{font-size:.65em;line-height:1.15;padding:0}
+  .hero .names .amp{font-size:.95em;line-height:1.1;padding:0;margin:.02em 0 .06em -.17em}
 }
 
 /* painted artwork: leaves, burgundy and ivory roses, green carnations */
@@ -246,7 +247,7 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
   .hero{padding:clamp(18px,3.2svh,36px) 16px clamp(20px,3.4svh,38px);margin-top:12px;margin-bottom:36px}
   .hero .crest{width:min(200px,56%,13svh);margin-bottom:clamp(2px,.8svh,10px)}
   .hero .eyebrow{margin-bottom:clamp(2px,.6svh,10px)}
-  .hero .names{font-size:clamp(38px,min(16vw,6.7svh),84px)}
+  .hero .names{font-size:clamp(30px,min(11.5vw,5svh),56px)}
   .hero .garland{width:min(460px,100%,44svh);margin:clamp(4px,1svh,14px) auto clamp(2px,.6svh,8px)}
   .hero .date{font-size:clamp(22px,min(6.4vw,3.4svh),32px)}
   .hero .count{margin-top:clamp(10px,1.8svh,26px)}
@@ -261,7 +262,7 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
   .hero>picture{grid-column:1;grid-row:1 / span 10}
   .hero>picture .crest{width:100%;max-width:250px;margin:0 auto}
   .hero>*:not(picture){grid-column:2}
-  .hero .names{font-size:clamp(40px,12vh,62px);line-height:1.15}
+  .hero .names{font-size:clamp(26px,8vh,40px);line-height:1.2}
   .hero .garland{width:min(400px,92%);margin:6px auto 4px}
   .hero .count{margin-top:14px}
   .hero .count b{font-size:30px}
@@ -644,7 +645,7 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
       box.replaceChildren();
       const parts = String(inv.names || "").split(/\s*(?:&|\band\b)\s*/i).filter(Boolean);
       if (parts.length !== 2){ box.textContent = inv.names || ""; return; }
-      box.append(el("span", "nm", parts[0]), document.createTextNode(" "), el("span", "amp", "&"), document.createTextNode(" "), el("span", "nm", parts[1]));
+      box.append(el("span", "nm", parts[0]), document.createTextNode(" "), el("span", "amp", "and"), document.createTextNode(" "), el("span", "nm", parts[1]));
     };
     putNames($("i-names")); putNames($("f-names"));
     fitAll(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
