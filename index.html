@@ -80,7 +80,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
 .names{margin:6px 0 0;font-family:var(--script);font-weight:400;font-size:clamp(36px,12vw,96px);line-height:1.25;padding:.06em .12em 0;color:var(--ink);white-space:nowrap}
 .hero .date{margin:6px 0 0;font-family:var(--display);font-size:clamp(22px,5vw,28px)}
 .hero .time{margin:2px 0 0;color:var(--ink-2)}
-.count{display:flex;justify-content:center;gap:clamp(14px,5vw,34px);margin:26px 0 0}
+.count{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(10px,4vw,34px);margin:26px 0 0}
 .count div{min-width:58px}
 .count b{display:block;font-family:var(--display);font-weight:500;font-size:clamp(30px,8vw,44px);line-height:1;font-variant-numeric:tabular-nums}
 .count span{font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
@@ -122,14 +122,14 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
 @media (max-width:560px){.gallery{columns:2;column-gap:8px}.gallery figure{margin-bottom:8px}}
 
 /* details */
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:14px}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px 20px;text-align:center;box-shadow:var(--shadow)}
 .tile h3{margin:0 0 8px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);font-weight:600}
 .tile p{margin:0;white-space:pre-line}
 .tile .big{font-family:var(--display);font-size:21px;line-height:1.3;margin-bottom:4px}
 .tile a{display:inline-block;margin-top:10px;font-weight:600}
 .sched{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
-.sched li{display:grid;grid-template-columns:110px 1fr;gap:14px;padding:14px 20px;border-top:1px solid var(--line)}
+.sched li{display:grid;grid-template-columns:minmax(70px,110px) 1fr;gap:14px;padding:14px 20px;border-top:1px solid var(--line)}
 .sched li:first-child{border-top:0}
 .sched b{font-family:var(--display);font-weight:500;color:var(--wine);font-variant-numeric:tabular-nums}
 .plain{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;white-space:pre-line;box-shadow:var(--shadow)}
@@ -141,7 +141,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
 .dress{text-align:center;font-family:var(--display);font-size:21px;margin:0;white-space:pre-line}
 
 /* party */
-.party{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:22px 18px;text-align:center}
+.party{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:22px 18px;text-align:center}
 .party h3{margin:0 0 6px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);font-weight:600}
 .party p{margin:0;white-space:pre-line;font-family:var(--display);font-size:18px;line-height:1.5}
 
@@ -214,7 +214,7 @@ footer .names{font-size:44px;color:var(--ink)}
 .flora.bl{width:var(--fw);left:calc(var(--fw) * -.09);bottom:calc(var(--fw) * -.1)}
 .flora.tr{width:calc(var(--fw) * .78);right:calc(var(--fw) * -.07);top:calc(var(--fw) * -.08);transform:rotate(180deg)}
 .gate-card>*:not(.flora){position:relative;z-index:2}
-.garland{display:block;width:min(440px,96%);height:auto;aspect-ratio:1100/289;margin:12px auto 6px}
+.garland{display:block;width:min(460px,100%);height:auto;aspect-ratio:1200/218;margin:14px auto 8px}
 .hero{position:relative;overflow:hidden;max-width:820px}
 .orn{max-width:320px;gap:12px}
 .orn img{width:170px;height:auto;aspect-ratio:440/72;flex:none;display:block}
@@ -223,11 +223,31 @@ footer .names{font-size:44px;color:var(--ink)}
 .sched li{padding:14px 24px}
 .nav{border-bottom-color:color-mix(in srgb,var(--gold-line) 45%,transparent)}
 .count b{color:var(--accent)}
-.count div{min-width:clamp(70px,20vw,92px);padding:10px 6px 8px;border:1px solid color-mix(in srgb,var(--gold-line) 50%,transparent);border-radius:12px;background:var(--surface)}
+.count div{flex:0 1 92px;min-width:66px;padding:10px 6px 8px;border:1px solid color-mix(in srgb,var(--gold-line) 50%,transparent);border-radius:12px;background:var(--surface)}
 footer{margin-top:48px;background:var(--forest);color:color-mix(in srgb,var(--on-forest) 80%,transparent);padding-top:8px}
 footer .names{color:var(--on-forest)}
 footer .garland{margin:0 auto 4px;width:min(360px,86%)}
 footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);color:var(--on-forest)}
+
+/* a phone turned sideways: the monogram on the left, the names, date and countdown beside it */
+@media (orientation:landscape) and (max-height:540px){
+  .hero{display:grid;grid-template-columns:minmax(150px,32%) 1fr;column-gap:32px;align-items:center;max-width:920px;padding:22px 24px 30px}
+  .hero>picture{grid-column:1;grid-row:1 / span 9}
+  .hero>picture .crest{width:100%;max-width:250px;margin:0 auto}
+  .hero>*:not(picture){grid-column:2}
+  .hero .names{font-size:clamp(40px,12vh,62px);line-height:1.15}
+  .hero .garland{width:min(400px,92%);margin:6px auto 4px}
+  .hero .count{margin-top:14px}
+  .hero .count b{font-size:30px}
+  .hero .cal{margin-top:16px}
+  .gate-wrap{padding:22px 16px}
+  .gate-wrap>.card{max-width:780px}
+  .gate-card{--fw:clamp(220px,32vw,300px);display:grid;grid-template-columns:minmax(150px,34%) 1fr;column-gap:30px;align-items:center;padding:26px 34px 30px}
+  .gate-card>picture{grid-column:1;grid-row:1 / span 6}
+  .gate-card>picture .crest{width:100%;max-width:220px;margin:0 auto}
+  .gate-card>*:not(.flora):not(picture){grid-column:2}
+  h1.gate-h{font-size:42px}
+}
 
 /* lightbox */
 .lb{position:fixed;inset:0;z-index:20;background:rgba(12,16,13,.92);display:flex;align-items:center;justify-content:center;padding:56px 12px 64px}
@@ -279,7 +299,7 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
     <picture><source srcset="crest-dark.png?v=7" media="(prefers-color-scheme: dark)"><img class="crest" src="crest-light.png?v=7" width="240" height="240" alt="M and K monogram"></picture>
     <p class="eyebrow" id="i-headline"></p>
     <h1 class="names" id="i-names"></h1>
-    <img class="garland" src="art/garland.webp?v=5" alt="" aria-hidden="true">
+    <img class="garland" src="art/garland.webp?v=6" alt="" aria-hidden="true">
     <p class="date" id="i-date"></p>
     <p class="time" id="i-time"></p>
     <div class="count" id="count" aria-live="polite" hidden>
@@ -445,7 +465,7 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
   </section>
 
   <footer>
-    <img class="garland" src="art/garland.webp?v=5" alt="" aria-hidden="true">
+    <img class="garland" src="art/garland.webp?v=6" alt="" aria-hidden="true">
     <p class="names" id="f-names"></p>
     <p id="f-date" style="margin:0"></p>
     <span class="hashtag" id="hashtag" hidden></span>
@@ -492,6 +512,16 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
     }
     return j;
   }
+
+  // Big script names shrink to fit their space (a narrow phone, a zoomed-in screen, or large text settings)
+  function fit(e){
+    if (!e || e.hidden) return;
+    e.style.fontSize = "";
+    const w = e.clientWidth; if (!w) return;
+    for (let i = 0; i < 4 && e.scrollWidth > w + 1; i++) e.style.fontSize = (parseFloat(getComputedStyle(e).fontSize) * w / e.scrollWidth * .97) + "px";
+  }
+  function fitAll(){ ["i-names", "f-names", "i-date"].forEach(id => fit($(id))); }
+  let fitT = 0; window.addEventListener("resize", () => { clearTimeout(fitT); fitT = setTimeout(fitAll, 120); });
 
   /* ---- helpers for the Invite tab ---- */
   // rows named story1, story2… come back as a list, each split on " | "
@@ -587,6 +617,7 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
       box.append(el("span", "nm", parts[0]), document.createTextNode(" "), el("span", "amp", "&"), document.createTextNode(" "), el("span", "nm", parts[1]));
     };
     putNames($("i-names")); putNames($("f-names"));
+    fitAll(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
     $("i-date").textContent = $("f-date").textContent = inv.date || "";
     $("i-time").textContent = inv.time || ""; $("i-time").hidden = !inv.time; $("i-date").hidden = !inv.date;
     const at = when(inv);
