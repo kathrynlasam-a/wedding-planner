@@ -212,9 +212,6 @@ footer .names{font-size:clamp(20px,5.4vw,30px);color:var(--ink)}
 /* the flower corners: the couple's watercolour arrangement, bottom left, and turned round at top right */
 .flora{position:absolute;pointer-events:none;z-index:1;height:auto}
 .gate-card{--fw:clamp(230px,66vw,340px);padding-top:36px;padding-bottom:calc(var(--fw) * .27 + 20px)}
-/* the animated logo: its white background takes on the card's color */
-.crest-vid{display:block;width:min(212px,61.5%);height:auto;aspect-ratio:1;margin:-8px auto 8px;mix-blend-mode:multiply;background:transparent}
-.crest-vid[hidden]{display:none}
 .gate-rule{width:56px;height:1px;margin:18px auto 20px;background:var(--gold-line)}
 .flora.bl{width:var(--fw);left:calc(var(--fw) * -.09);bottom:calc(var(--fw) * -.1)}
 .gate-card>*:not(.flora){position:relative;z-index:2}
@@ -274,10 +271,9 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
   .gate-wrap{padding:22px 16px}
   .gate-wrap>.card{max-width:780px}
   .gate-card{--fw:clamp(220px,32vw,300px);display:grid;grid-template-columns:minmax(150px,34%) 1fr;column-gap:30px;align-items:center;padding:26px 34px 30px}
-  .gate-card>picture,.gate-card>.crest-vid{grid-column:1;grid-row:1 / span 6}
+  .gate-card>picture{grid-column:1;grid-row:1 / span 6}
   .gate-card>picture .crest{width:100%;max-width:220px;margin:0 auto}
-  .gate-card>.crest-vid{width:100%;max-width:236px;margin:0 auto}
-  .gate-card>*:not(.flora):not(picture):not(.crest-vid){grid-column:2}
+  .gate-card>*:not(.flora):not(picture){grid-column:2}
   h1.gate-h{font-size:42px}
 }
 
@@ -307,7 +303,6 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
   <section class="card gate-card">
     <img class="flora bl" src="art/corner.webp?v=5" alt="" aria-hidden="true">
     <picture><source srcset="monogram-dark.webp?v=8" media="(prefers-color-scheme: dark)"><img class="crest" src="monogram-light.webp?v=8" fetchpriority="high" width="220" height="220" alt="M and K monogram"></picture>
-    <video class="crest crest-vid" id="gate-vid" muted playsinline preload="none" width="240" height="240" aria-hidden="true" hidden></video>
     <p class="eyebrow">Wedding invitation</p>
     <h1 class="gate-h">You are invited</h1>
     <div class="gate-rule" aria-hidden="true"></div>
@@ -769,7 +764,6 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
     $("nav-title").textContent = (inv.names || "").trim();
 
     $("gate").hidden = true; $("site").hidden = false;
-    const gv = $("gate-vid"); if (gv) gv.pause();
     if (!again) window.scrollTo(0, 0);
     const io = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target); } }), {rootMargin:"0px 0px -40px"}) : null;
     document.querySelectorAll(".fade").forEach(x => io ? io.observe(x) : x.classList.add("in"));
@@ -815,15 +809,6 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
   if (code || pass) open(pass, false);
   // wake the sheet's script while the guest types the passphrase, so opening is quicker
   else if (API){ try { fetch(API, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({action:"ping"})}).catch(() => {}); } catch (e) {} }
-  // the animated logo plays on the welcome card (light mode; the still logo in dark mode, with reduced motion, or if it can't play)
-  (() => {
-    const v = $("gate-vid"), pic = v && v.previousElementSibling;
-    if (!v || !pic || $("gate").hidden || matchMedia("(prefers-color-scheme: dark)").matches || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const still = () => { try { v.pause(); } catch (e) {} v.hidden = true; pic.hidden = false; };
-    v.muted = true; v.addEventListener("error", still);
-    v.src = "art/logo-anim.mp4?v=1"; v.hidden = false; pic.hidden = true;
-    try { const p = v.play(); if (p && p.catch) p.catch(still); } catch (e) { still(); }
-  })();
   // and fetch the first screen's pictures in the meantime
   window.addEventListener("load", () => {
     const dark = matchMedia("(prefers-color-scheme: dark)").matches;
