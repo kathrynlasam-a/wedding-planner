@@ -1016,6 +1016,12 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
         if (j.table !== undefined){ guest.table = j.table || ""; guest.seat = j.seat || 0; }
         seatView(guest);
       }
+      // the long form just became a short thank-you: bring it into view instead of leaving the screen on the next section
+      const th = $("done").querySelector("h3"); if (th) th.tabIndex = -1;
+      requestAnimationFrame(() => {
+        $("done").scrollIntoView({block:"center", behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+        if (th) th.focus({preventScroll:true});
+      });
     } catch (x) {
       if (/find your invitation|invitation code|personal link/i.test(x.message)){ $("rsvp").hidden = true; $("find").hidden = false; $("f-err").textContent = x.message; }
       else err.textContent = x.message;
