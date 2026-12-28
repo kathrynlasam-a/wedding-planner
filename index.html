@@ -229,17 +229,24 @@ footer .names{color:var(--on-forest)}
 footer .garland{margin:0 auto 4px;width:min(360px,86%)}
 footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);color:var(--on-forest)}
 
+/* the RSVP shortcut under the countdown, with the calendar choices as quiet links below it */
+.rsvp-jump{display:block;width:min(250px,72%);margin:30px auto 0;padding:15px 0;border-radius:8px;background:#E3C98F;color:#1F2B22;border:1px solid color-mix(in srgb,var(--gold-line) 70%,transparent);font-weight:600;font-size:15px;letter-spacing:.26em;text-indent:.26em;text-transform:uppercase;text-decoration:none;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+.rsvp-jump:hover,.rsvp-jump:focus-visible{background:#D9BB78}
+.hero .cal{gap:6px 18px;margin-top:20px}
+.hero .cal .btn{background:none;border:0;border-radius:0;padding:4px 0;font-size:14.5px;color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-color:var(--gold-line);text-decoration-thickness:1.5px;text-underline-offset:7px}
+
 /* a phone turned sideways: the monogram on the left, the names, date and countdown beside it */
 @media (orientation:landscape) and (max-height:540px){
   .hero{display:grid;grid-template-columns:minmax(150px,32%) 1fr;column-gap:32px;align-items:center;max-width:920px;padding:22px 24px 30px}
-  .hero>picture{grid-column:1;grid-row:1 / span 9}
+  .hero>picture{grid-column:1;grid-row:1 / span 10}
   .hero>picture .crest{width:100%;max-width:250px;margin:0 auto}
   .hero>*:not(picture){grid-column:2}
   .hero .names{font-size:clamp(40px,12vh,62px);line-height:1.15}
   .hero .garland{width:min(400px,92%);margin:6px auto 4px}
   .hero .count{margin-top:14px}
   .hero .count b{font-size:30px}
-  .hero .cal{margin-top:16px}
+  .hero .cal{margin-top:12px}
+  .rsvp-jump{margin-top:18px;padding:12px 0}
   .gate-wrap{padding:22px 16px}
   .gate-wrap>.card{max-width:780px}
   .gate-card{--fw:clamp(220px,32vw,300px);display:grid;grid-template-columns:minmax(150px,34%) 1fr;column-gap:30px;align-items:center;padding:26px 34px 30px}
@@ -308,6 +315,7 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
       <div><b id="c-m">0</b><span>Minutes</span></div>
     </div>
     <p class="count-msg" id="count-msg" hidden></p>
+    <a class="rsvp-jump" href="#rsvp-sec" id="rsvp-jump">RSVP</a>
     <div class="cal" id="cal" hidden>
       <a class="btn" id="cal-google" target="_blank" rel="noopener noreferrer">Add to Google Calendar</a>
       <button class="btn ghost" type="button" id="cal-ics">Add to other calendars</button>
