@@ -462,6 +462,64 @@ footer .footer-botanical{width:163px;height:auto;margin:4px auto 8px}
  #attire .attire-botanical{width:118px}
 }
 
+
+/* Woodland backdrop: fewer individual ornaments, airy leaf borders. */
+html,body{width:100%;max-width:100%;overflow-x:hidden}
+#site{width:100%;max-width:100%;min-width:0;position:relative;isolation:isolate;background:var(--ground)}
+#site::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+ background:url("art/forest-frame.webp") center 48% / cover no-repeat;opacity:.54}
+@media(prefers-color-scheme:dark){#site::before{opacity:.68}}
+.gate-wrap{isolation:isolate;background:radial-gradient(ellipse at 50% 8%,#456345 0%,#243e2d 43%,#142719 100%)}
+.gate-wrap::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:url("art/forest-frame.webp") center 48% / cover no-repeat;opacity:.9}
+.gate-card{padding-bottom:37px}
+.hero{background:radial-gradient(ellipse at 50% -34%,#4b6348 0%,#243d2e 50%,#192f23 100%)}
+.hero-frame{isolation:isolate;max-width:1040px;padding-bottom:36px}
+.hero-frame::after{content:"";position:absolute;inset:8px;z-index:-1;pointer-events:none;
+ background:url("art/forest-frame.webp") center 55% / cover no-repeat;opacity:.94}
+.hero .crest{width:145px;height:auto;margin:0 auto 15px}
+.hero .hero-rule{margin:0 auto 14px;max-width:262px}
+.hero-rule img{width:clamp(154px,45vw,184px);height:auto}
+.sec{width:min(100%,780px);min-width:0;max-width:100%;position:relative;overflow-wrap:break-word}
+.sec.wide{width:min(100%,1050px)}
+.sec-sub,.welcome-text,.dress,.party,.story,.grid,.faq,.rsvp-card{min-width:0;max-width:100%}
+.sec-sub{max-width:640px}
+.welcome-text{max-width:680px}
+.dress{max-width:640px;margin-inline:auto}
+.orn.floral-orn{max-width:285px}
+.orn.floral-orn img{width:min(190px,55vw);height:auto}
+.verse{padding:30px 30px 28px}
+#attire{background:var(--surface);border:1px solid var(--line);width:min(calc(100% - 32px),780px);padding:37px 30px 39px;border-radius:2px}
+#attire .orn{max-width:124px;margin-bottom:22px}
+#attire .swatches{margin-inline:auto}
+#party .party{padding-inline:6px}
+#rsvp-sec{width:100%;max-width:none}
+.rsvp-card{width:min(100%,560px)}
+footer{position:relative;isolation:isolate}
+footer::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:url("art/forest-frame.webp") center 55% / cover no-repeat;opacity:.44}
+footer .footer-crest{width:102px;height:auto;margin:0 auto 12px}
+@media(max-width:720px){
+ #site::before{background-size:100% 100%;background-position:center;opacity:.32}
+ @media(prefers-color-scheme:dark){#site::before{opacity:.40}}
+ .gate-wrap::before{background-size:100% 100%;opacity:.88}
+ .gate-card{padding-bottom:35px}
+ .hero-frame::after{background-size:100% 100%;opacity:.8;inset:6px}
+ .hero-frame{padding-bottom:28px}
+ .hero .crest{width:118px;margin-bottom:12px}
+ .hero-rule img{width:min(155px,48vw)}
+ .sec{padding-left:clamp(19px,6vw,26px);padding-right:clamp(19px,6vw,26px)}
+ .sec-h{max-width:100%;overflow-wrap:break-word}
+ .sec-sub{width:100%;font-size:16px;text-align:center}
+ .story li,.story li:nth-child(even){min-width:0;overflow-wrap:break-word}
+ .verse{padding:26px 22px}
+ #attire{padding:31px 14px 32px;width:calc(100% - 28px)}
+ #attire .dress{font-size:23px}
+ #party .party{padding-inline:2px}
+ #rsvp-sec{padding:37px 16px 39px}
+ footer::before{background-size:100% 100%}
+}
+
 </style>
 <link rel="icon" href="favicon-32.png?v=7" sizes="32x32" type="image/png">
 <link rel="icon" href="favicon-48.png?v=7" sizes="48x48" type="image/png">
@@ -474,7 +532,7 @@ footer .footer-botanical{width:163px;height:auto;margin:4px auto 8px}
 <body>
 <div class="gate-wrap" id="gate">
   <section class="card gate-card">
-    <img class="gate-botanical" src="art/botanical-corner.webp" alt="" aria-hidden="true" width="1050" height="700">
+    
     
     <img class="crest" src="monogram-light.png?v=7" width="220" height="220" alt="M and K monogram">
     <p class="eyebrow">Wedding invitation</p>
@@ -500,7 +558,7 @@ footer .footer-botanical{width:163px;height:auto;margin:4px auto 8px}
   <header class="hero" id="top">
     <div class="hero-frame">
     
-    <div class="crest-medallion"><img class="crest" src="crest-light.png?v=7" width="240" height="240" alt="M and K monogram"></div>
+    <img class="crest" src="crest-dark.png?v=7" width="240" height="240" alt="M and K monogram">
     <p class="eyebrow" id="i-headline"></p>
     <h1 class="names" id="i-names"></h1>
     
@@ -527,7 +585,7 @@ footer .footer-botanical{width:163px;height:auto;margin:4px auto 8px}
       <svg class="verse-orn" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 3h2v6h6v2h-6v10h-2V11H5V9h6z"/></svg>
       <blockquote id="verse-text"></blockquote>
       <figcaption id="verse-ref"></figcaption>
-      <img class="verse-botanical" src="art/botanical-corner.webp" alt="" aria-hidden="true" loading="lazy"><img class="verse-botanical right" src="art/botanical-corner.webp" alt="" aria-hidden="true" loading="lazy">
+      
     </figure>
   </section>
 
@@ -546,7 +604,7 @@ footer .footer-botanical{width:163px;height:auto;margin:4px auto 8px}
 
   <section class="sec" id="details" data-nav="The day" hidden>
     <h2 class="sec-h">The day</h2>
-    <div class="orn floral-orn" aria-hidden="true"><span></span><img src="art/botanical-garland.webp" alt="" loading="lazy"><span></span></div>
+    <div class="orn" aria-hidden="true"><span></span><span></span></div>
     <div class="grid" id="venues"></div>
     <h3 class="sub-h" id="sched-h" hidden>Schedule</h3>
     <div id="sched"></div>
@@ -554,10 +612,10 @@ footer .footer-botanical{width:163px;height:auto;margin:4px auto 8px}
 
   <section class="sec" id="attire" data-nav="Dress code" hidden>
     <h2 class="sec-h">Dress code</h2>
-    <div class="orn floral-orn" aria-hidden="true"><span></span><img src="art/botanical-garland.webp" alt="" loading="lazy"><span></span></div>
+    <div class="orn" aria-hidden="true"><span></span><span></span></div>
     <p class="dress" id="dress"></p>
     <div class="swatches" id="swatches" role="group" aria-label="Our wedding colors"></div>
-    <img class="attire-botanical" src="art/botanical-corner.webp" alt="" aria-hidden="true" loading="lazy">
+    
   </section>
 
   <section class="sec" id="party" data-nav="Entourage" hidden>
@@ -585,7 +643,7 @@ footer .footer-botanical{width:163px;height:auto;margin:4px auto 8px}
 
   <section class="sec" id="rsvp-sec" data-nav="RSVP">
     <h2 class="sec-h">RSVP</h2>
-    <div class="orn floral-orn" aria-hidden="true"><span></span><img src="art/botanical-garland.webp" alt="" loading="lazy"><span></span></div>
+    <div class="orn" aria-hidden="true"><span></span><span></span></div>
     <div class="card rsvp-card">
       <form id="find" novalidate>
         <p class="rsvp-note" id="rsvp-note" hidden></p>
@@ -674,8 +732,8 @@ footer .footer-botanical{width:163px;height:auto;margin:4px auto 8px}
   </section>
 
   <footer>
-    <div class="footer-crest-wrap"><img class="footer-crest" src="crest-light.png?v=7" width="102" height="102" alt="M and K monogram"></div>
-    <img class="footer-botanical" src="art/botanical-garland.webp" alt="" aria-hidden="true" loading="lazy">
+    <img class="footer-crest" src="monogram-dark.png?v=7" width="102" height="102" alt="M and K monogram">
+    
     
     <p class="names" id="f-names"></p>
     <p id="f-date" style="margin:0"></p>
