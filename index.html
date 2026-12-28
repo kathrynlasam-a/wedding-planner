@@ -301,7 +301,7 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
 <div class="gate-wrap" id="gate">
   <section class="card gate-card">
     <img class="flora bl" src="art/corner.webp?v=5" alt="" aria-hidden="true">
-    <picture><source srcset="monogram-dark.png?v=7" media="(prefers-color-scheme: dark)"><img class="crest" src="monogram-light.png?v=7" width="220" height="220" alt="M and K monogram"></picture>
+    <picture><source srcset="monogram-dark.webp?v=8" media="(prefers-color-scheme: dark)"><img class="crest" src="monogram-light.webp?v=8" fetchpriority="high" width="220" height="220" alt="M and K monogram"></picture>
     <p class="eyebrow">Wedding invitation</p>
     <h1 class="gate-h">You are invited</h1>
     <div class="gate-rule" aria-hidden="true"></div>
@@ -323,7 +323,7 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
   </nav>
 
   <header class="hero" id="top">
-    <picture><source srcset="crest-dark.png?v=7" media="(prefers-color-scheme: dark)"><img class="crest" src="crest-light.png?v=7" width="240" height="240" alt="M and K monogram"></picture>
+    <picture><source srcset="crest-dark.webp?v=8" media="(prefers-color-scheme: dark)"><img class="crest" src="crest-light.webp?v=8" width="240" height="240" alt="M and K monogram"></picture>
     <p class="eyebrow" id="i-headline"></p>
     <h1 class="names" id="i-names"></h1>
     <img class="garland" src="art/garland.webp?v=6" alt="" aria-hidden="true">
@@ -536,7 +536,9 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
     try { j = await res.json(); } catch (e) { throw new Error("Something went wrong. Please try again in a moment."); }
     if (!j.ok){
       if (j.error === "code"){ code = ""; store.del("inv-code"); const x = new Error("This invitation link isn’t working. Please type the passphrase from your invitation."); x.code = "code"; throw x; }
-      throw new Error(j.error === "passphrase" ? "That passphrase isn’t right. Check your invitation and try again." : (j.error || "Something went wrong."));
+      const x = new Error(j.error === "passphrase" ? "That passphrase isn’t right. Check your invitation and try again." : (j.error || "Something went wrong."));
+      if (j.error === "passphrase") x.code = "passphrase";
+      throw x;
     }
     return j;
   }
@@ -634,7 +636,7 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
   $("lb").addEventListener("touchend", e => { if (tx == null) return; const d = e.changedTouches[0].clientX - tx; if (Math.abs(d) > 50) openLb(cur + (d < 0 ? 1 : -1)); tx = null; });
 
   /* ---- build the page ---- */
-  function show(inv){
+  function show(inv, again){
     document.title = (inv.names || "Wedding") + " | Invitation";
     $("i-headline").textContent = inv.headline || "You are invited";
     // names as "first" & "second", so phones can stack them
@@ -761,35 +763,56 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
     $("nav-title").textContent = (inv.names || "").trim();
 
     $("gate").hidden = true; $("site").hidden = false;
-    window.scrollTo(0, 0);
+    if (!again) window.scrollTo(0, 0);
     const io = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target); } }), {rootMargin:"0px 0px -40px"}) : null;
     document.querySelectorAll(".fade").forEach(x => io ? io.observe(x) : x.classList.add("in"));
   }
 
+  // Once the invitation has opened on a device, a copy is kept there, so coming back opens it straight away.
+  // The sheet is still asked every time, and the page updates if anything changed.
+  const CACHE = "inv-cache";
+  const readCache = () => { try { const c = JSON.parse(localStorage.getItem(CACHE) || "null"); return c && c.invite && (c.code || "") === (code || "") ? c : null; } catch (e) { return null; } };
+  const writeCache = j => { try { localStorage.setItem(CACHE, JSON.stringify({invite:j.invite || {}, guest:j.guest || null, code:code || ""})); } catch (e) {} };
+  let replyTouched = false;
+  document.addEventListener("input", e => { if (e.target.closest && e.target.closest("#rsvp, #find")) replyTouched = true; });
+
   async function open(p, fromGate){
     const btn = $("gate-btn"), err = $("gate-err");
+    const saved = fromGate ? null : readCache();
+    if (saved){ show(saved.invite); if (saved.guest) welcome(saved.guest); }
     err.textContent = ""; btn.disabled = true; btn.textContent = "Opening…";
     try {
       const j = await call({action:"invite", passphrase:p});
       if (p){ pass = p; store.set("inv-pass", p); }
       if (code) store.set("inv-code", code);
-      show(j.invite || {});
-      // their own invitation, from a personal link or the name they found last time
-      if (j.guest) welcome(j.guest);
+      if (!saved || JSON.stringify(saved.invite) !== JSON.stringify(j.invite || {})) show(j.invite || {}, !!saved);
+      // their own invitation, from a personal link or a code they typed before
+      if (j.guest){ if (!saved || (!replyTouched && JSON.stringify(saved.guest) !== JSON.stringify(j.guest))) welcome(j.guest); }
       else if (code && code === fromLink){
         // a personal link that doesn't match anyone (mistyped, or the guest was removed): say so, and let them search instead
         code = ""; store.del("inv-code");
         $("f-err").textContent = "We couldn’t find the invitation for this link. Please type the code from your invitation below.";
       }
       store.del("inv-me");   // older pages remembered a name; replies now need the invitation's own code
+      writeCache(j);
     } catch (e) {
-      if (p && e.code !== "code"){ pass = ""; store.del("inv-pass"); }
-      if (fromGate || e.code === "code") err.textContent = e.message;
+      const bad = e.code === "passphrase" || e.code === "code";
+      if (p && e.code === "passphrase"){ pass = ""; store.del("inv-pass"); }
+      // the passphrase or link stopped working: the saved copy goes too, and the guest sees the gate again
+      if (saved && bad){ try { localStorage.removeItem(CACHE); } catch (x) {} $("site").hidden = true; $("gate").hidden = false; }
+      if (fromGate || e.code === "code" || (saved && bad)) err.textContent = e.message;
     }
     btn.disabled = false; btn.textContent = "Open invitation";
   }
   $("gate-form").addEventListener("submit", e => { e.preventDefault(); const v = $("pass").value.trim(); if (v) open(v, true); });
   if (code || pass) open(pass, false);
+  // wake the sheet's script while the guest types the passphrase, so opening is quicker
+  else if (API){ try { fetch(API, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({action:"ping"})}).catch(() => {}); } catch (e) {} }
+  // and fetch the first screen's pictures in the meantime
+  window.addEventListener("load", () => {
+    const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+    ["crest-" + (dark ? "dark" : "light") + ".webp?v=8", "art/garland.webp?v=6", "art/sprig.webp?v=8"].forEach(u => { const i = new Image(); i.src = u; });
+  });
 
   /* ---- RSVP: find the invitation on the guest list, then reply for up to its seats ---- */
   let guest = null, legacy = false;
