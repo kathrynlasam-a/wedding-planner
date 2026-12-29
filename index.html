@@ -392,7 +392,8 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
   <section class="sec" id="party" data-nav="Entourage" hidden>
     <h2 class="sec-h">Our entourage</h2>
     <div class="orn" aria-hidden="true"><span></span><img src="art/sprig.webp?v=8" alt=""><span></span></div>
-    <div class="party" id="party-list"></div>
+    <button class="story-toggle" id="party-toggle" type="button" aria-expanded="false" aria-controls="party-list"><span>View the entourage</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <div class="party" id="party-list" hidden></div>
   </section>
 
   <section class="sec" id="gifts" data-nav="Gifts" hidden>
@@ -574,6 +575,18 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
     if (!open){ const r = tg.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) tg.scrollIntoView({block:"center"}); }
   }
   $("story-toggle").addEventListener("click", () => setStory(!storyOpen));
+  // the entourage folds the same way
+  let partyOpen = false;
+  function setParty(open){
+    partyOpen = open;
+    const tg = $("party-toggle");
+    tg.setAttribute("aria-expanded", String(open));
+    tg.querySelector("span").textContent = open ? "Hide the entourage" : "View the entourage";
+    $("party-list").hidden = !open;
+    if (!open){ const r = tg.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) tg.scrollIntoView({block:"center"}); }
+  }
+  $("party-toggle").addEventListener("click", () => setParty(!partyOpen));
+  document.addEventListener("click", e => { if (!partyOpen && e.target.closest && e.target.closest('a[href="#party"]')) setParty(true); });
   // the menu's "Our story" link opens it too
   document.addEventListener("click", e => { if (!storyOpen && e.target.closest && e.target.closest('a[href="#story"]')) setStory(true); });
 
@@ -768,7 +781,7 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
       if (role && shown.has(role.toLowerCase())) continue;
       const d = el("div", "fade"); if (role) d.append(el("h3", null, role)); d.append(el("p", null, (names || "").replace(/\s*;\s*/g, "\n"))); pl.append(d);
     }
-    $("party").hidden = !pl.children.length;
+    $("party").hidden = !pl.children.length; pl.hidden = !partyOpen;
 
     // gifts, faq, note
     $("gifts-text").textContent = inv.gifts || ""; $("gifts").hidden = !inv.gifts;
