@@ -439,8 +439,9 @@ function mailHtml(g, inv, title, intro, parts) {
   const place = (n, a) => n ? esc(n) + (a ? '<br><span style="color:#6b7a70">' + esc(a) + '</span>' : '') : '';
   const details = '<table style="border-collapse:collapse;font-size:15px;margin:8px 0 0">' +
     row('When', esc(inv.date || '') + (inv.time ? ' at ' + esc(inv.time) : '')) +
-    row('Ceremony', place(inv.ceremonyVenue, inv.ceremonyAddress)) +
-    row('Reception', inv.receptionVenue ? place(inv.receptionVenue, inv.receptionAddress) : '') +
+    (inv.receptionVenue && String(inv.receptionVenue).trim().toLowerCase() !== String(inv.ceremonyVenue || '').trim().toLowerCase()
+      ? row('Ceremony', place(inv.ceremonyVenue, inv.ceremonyAddress)) + row('Reception', place(inv.receptionVenue, inv.receptionAddress))
+      : row('Ceremony & Reception', place(inv.ceremonyVenue, inv.ceremonyAddress))) +
     row('Dress code', dressHtml(inv)) +
     (parts.seat && parts.seat.length ? row('Your seat', parts.seat.map(esc).join('<br>')) : '') +
     '</table>';

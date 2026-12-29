@@ -727,8 +727,11 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
       if (map && /^https?:\/\//i.test(map)){ const a = el("a", null, "Open map"); a.href = map; a.target = "_blank"; a.rel = "noopener noreferrer"; t.append(a); }
       v.append(t);
     };
-    tile("Ceremony", inv.ceremonyVenue, inv.ceremonyAddress, inv.mapUrl);
-    tile("Reception", inv.receptionVenue, inv.receptionAddress, inv.receptionMapUrl);
+    // one card when the reception is at the same place (its rows left empty, or the same venue name)
+    const low = x => String(x || "").trim().toLowerCase();
+    const sameVenue = (!inv.receptionVenue && !inv.receptionAddress) || (inv.receptionVenue && low(inv.receptionVenue) === low(inv.ceremonyVenue));
+    if (sameVenue) tile("Ceremony & Reception", inv.ceremonyVenue, inv.ceremonyAddress, inv.mapUrl);
+    else { tile("Ceremony", inv.ceremonyVenue, inv.ceremonyAddress, inv.mapUrl); tile("Reception", inv.receptionVenue, inv.receptionAddress, inv.receptionMapUrl); }
     const sc = $("sched"); sc.replaceChildren();
     const lines = String(inv.schedule || "").split(/\n+/).map(s => s.trim()).filter(Boolean);
     if (lines.length && lines.every(l => l.includes("|"))){
