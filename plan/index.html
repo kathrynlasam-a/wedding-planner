@@ -4593,6 +4593,17 @@ function autoSeat(){
     // so a circle bigger than one table splits between families, not through one
     const fams = new Map();
     for (const g of rest){ const f = familyName(g.name); if (!fams.has(f)) fams.set(f, []); fams.get(f).push(g); }
+    // at the VIP tables, the principal sponsors sit together and the families and officiant together, so one VIP
+    // table is the family's and the other the sponsors' (a part too big for one table still splits by family)
+    if (vipB){
+      const parts = new Map();
+      for (const g of rest){ const k = g.group === "Sponsors" ? "~sponsors" : "~family"; if (!parts.has(k)) parts.set(k, []); parts.get(k).push(g); }
+      fams.clear();
+      for (const [k, l] of parts){
+        if (heads(l) <= cap){ fams.set(k, l); continue; }
+        for (const g of l){ const f = k + familyName(g.name); if (!fams.has(f)) fams.set(f, []); fams.get(f).push(g); }
+      }
+    }
     const fresh = () => { const c = {side, group, circle, vip:vipB, rank:vipB ? -1 : seatGrp(group), parties:[], heads:0}; mine.push(c); chunks.push(c); return c; };
     for (const fam of [...fams.values()].sort((a, b) => heads(b) - heads(a))){
       const h = heads(fam);
