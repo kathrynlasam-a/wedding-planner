@@ -1110,6 +1110,8 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
       $("done-msg").textContent = (att() === "yes" ? "We can’t wait to celebrate with you, " : "We’ll miss you, ") + first + ". " + (j.status === "updated" ? "Your reply has been updated." : "Your reply has been received.");
       $("rsvp").hidden = true; $("done").hidden = false;
       if (att() === "yes" && em) $("done-msg").textContent += " We’ve emailed the details to " + em + ".";
+      // the confirmation email goes out in its own quick request, so the guest didn't wait for it
+      if (j.mail) { try { fetch(API, {method:"POST", keepalive:true, headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({action:"mail", code, passphrase:pass})}).catch(() => {}); } catch (e) {} }
       // if they change it again, start from this reply
       if (!legacy){
         const prevWith = guest.reply && guest.reply.with || [];

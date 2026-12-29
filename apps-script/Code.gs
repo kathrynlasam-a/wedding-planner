@@ -92,7 +92,7 @@ function readSettings() {
 function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return out({ok: false, error: 'bad request'}); }
-  if (req && (req.action === 'invite' || req.action === 'lookup' || req.action === 'rsvp' || req.action === 'photo')) return guestAction(req);
+  if (req && (req.action === 'invite' || req.action === 'lookup' || req.action === 'rsvp' || req.action === 'photo' || req.action === 'mail')) return guestAction(req);
   if (!req || req.token !== TOKEN) return out({ok: false, error: 'unauthorized'});
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -294,6 +294,16 @@ function guestAction(req) {
     if (!me) return out({ok: false, error: 'Please type the invitation code from your invitation, or open your personal link.', code: 'lookup'});
     return out({ok: true, guest: guestInfo(me)});
   }
+  // The confirmation email goes out in its own request, right after the guest sees their thank-you,
+  // so they never wait for it. It's sent once per email address (mailDetails keeps a log), so repeats are harmless.
+  if (req.action === 'mail') {
+    if (!me) return out({ok: false, error: 'lookup', code: 'lookup'});
+    const g = readTable(TABS.guests)[me.id];
+    if (!g || String(g.rsvp) !== 'yes' || !g.email) return out({ok: true, sent: false});
+    const r = findReply(g) || {};
+    try { mailDetails(Object.assign({id: me.id}, g), {attending: 'Yes', guests: r.guests || parseInt(g.coming, 10) || 1, who: [String(g.name)].concat(r.with || []).join('\n')}); } catch (e) { return out({ok: false}); }
+    return out({ok: true, sent: true});
+  }
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -307,15 +317,14 @@ function guestAction(req) {
     if (!c.attending) return out({ok: false, error: 'Please choose whether you can come.'});
     if (c.attending === 'Yes' && !c.email && !String(g.email || '')) return out({ok: false, error: 'Please type your email so we can send you the details.'});
     const status = saveRsvp(c);
-    markGuest(me.id, c.attending === 'Yes' ? 'yes' : 'no');
-    // how many are actually coming, so the planner frees any seats they won't use
-    setGuestField(me.id, 'coming', c.attending === 'Yes' ? c.guests : 0);
-    if (c.email) setGuestField(me.id, 'email', c.email);
+    // the reply, how many are actually coming (so the planner frees seats they won't use) and their email, in one go
+    const fields = {rsvp: c.attending === 'Yes' ? 'yes' : 'no', coming: c.attending === 'Yes' ? c.guests : 0};
+    if (c.email) fields.email = c.email;
+    updateGuest(me.id, fields);
     const mailTo = c.email || String(g.email || '');
-    if (c.attending === 'Yes' && mailTo) { try { mailDetails(Object.assign({id: me.id}, g, {email: mailTo}), c); } catch (e) {} }
     // once they accept, they can see their table and seat straight away
     const show = c.attending === 'Yes' && seatsOpen();
-    return out({ok: true, status: status, seats: seats, table: show ? clip(g.table, 40) : '', seat: show && g.table ? parseInt(g.seat, 10) || 0 : 0});
+    return out({ok: true, status: status, seats: seats, mail: c.attending === 'Yes' && !!mailTo, table: show ? clip(g.table, 40) : '', seat: show && g.table ? parseInt(g.seat, 10) || 0 : 0});
   } finally { lock.releaseLock(); }
 }
 
@@ -365,6 +374,20 @@ function savePhoto(p) {
   return out({ok: true});
 }
 
+// Write several fields of one guest with a single read of the guest list (adding any new column), so the planner shows them.
+function updateGuest(id, fields) {
+  const sh = ss().getSheetByName(TABS.guests);
+  if (!sh || sh.getLastRow() < 2) return;
+  const v = sh.getDataRange().getValues(), head = v[0].map(String), keys = Object.keys(fields);
+  keys.forEach(k => { if (head.indexOf(k) < 0) { head.push(k); sh.getRange(1, head.length).setValue(k).setFontWeight('bold'); } });
+  for (let i = 1; i < v.length; i++) {
+    if (String(v[i][0]) !== id) continue;
+    const cells = keys.map(k => sh.getRange(i + 1, head.indexOf(k) + 1));
+    sh.getRangeList(cells.map(c => c.getA1Notation())).setNumberFormat('@');
+    cells.forEach((c, j) => c.setValue(fields[keys[j]]));
+    clearGuestCache(); bump(); return;
+  }
+}
 // Write one field of a guest on the guest list (adding the column if it's new), so the planner shows it.
 function setGuestField(id, key, value) {
   const sh = ss().getSheetByName(TABS.guests);
@@ -466,7 +489,7 @@ function mailHtml(g, inv, title, intro, parts) {
 }
 function sendMail(to, subject, html) {
   if (MailApp.getRemainingDailyQuota() < 1) return false;
-  MailApp.sendEmail({to: to, subject: subject, htmlBody: html, name: readInvite().names || 'Our wedding'});
+  MailApp.sendEmail({to: to, subject: subject, htmlBody: html, name: inviteCached().names || 'Our wedding'});
   return true;
 }
 // The details, when a guest accepts (once per email address, so changing a reply doesn't send it again)
@@ -474,7 +497,7 @@ function mailDetails(g, c, sample) {
   const to = String(g.email || ''); if (!to) return;
   const log = mailLog(g.id);
   if (!sample && log.details === to) return;
-  const inv = readInvite(), first = String(g.name).split(/\s+/)[0];
+  const inv = inviteCached(), first = String(g.name).split(/\s+/)[0];
   const reply = {guests: c.guests, with: String(c.who || '').split(/\n+/).map(x => x.trim()).filter(x => x && nameWords(x).join(' ') !== nameWords(g.name).join(' '))};
   const showSeat = /^(yes|on|true)$/i.test(String(inv.seatingFinal || '').trim());
   const intro = '<p style="margin:0 0 10px">Dear ' + esc(first) + ',</p><p style="margin:0 0 10px">Thank you for saying yes! We have ' + (c.guests === 1 ? '1 seat' : esc(c.guests) + ' seats') + ' ready for you. Here are the details for the day.</p>';
