@@ -3816,18 +3816,13 @@ function findOrCreateGuest(name, group){
   writeGuest(id, {name:name.trim().slice(0, 120), side:"Both", group, rsvp:"pending", party:namedCount(name, 20), table:"", meal:"", notes:"", sent:false, created:Date.now()});
   return {id, created:true};
 }
-// principal sponsors sit at the VIP table: anyone added to that role without a circle yet gets the VIP circle
-function sponsorVip(roleId, gid){
-  if (roleId !== "rl-principal") return;
-  const g = guestMap()[gid]; if (g && !g.circle) writeGuest(gid, {circle:"VIP"});
-}
 function addPerson(roleId, raw){
   const name = String(raw || "").trim();
   if (!name) return;
   const r = roleList().find(x => x.id === roleId); if (!r) return;
   const res = findOrCreateGuest(name, R_GUEST_GROUP[r.group] || "Other");
   if (r.gids.includes(res.id)){ toast("That person is already in this role."); return; }
-  writeRole(roleId, {gids:[...r.gids, res.id]}); sponsorVip(roleId, res.id);
+  writeRole(roleId, {gids:[...r.gids, res.id]});
   toast(res.created ? name + " was added to the guest list and this role." : name + " was added to this role.");
 }
 function migrateRole(r){
@@ -3985,7 +3980,7 @@ $("r-list").addEventListener("input", e => {
 });
 $("r-list").addEventListener("click", e => {
   const sg = e.target.closest("[data-rsug]");
-  if (sg){ const [rid, gid] = sg.dataset.rsug.split("|"); const r = roleList().find(x => x.id === rid), g = guestMap()[gid]; if (r && g && !r.gids.includes(gid)){ writeRole(rid, {gids:[...r.gids, gid]}); sponsorVip(rid, gid); toast(g.name + " was added to this role."); } return; }
+  if (sg){ const [rid, gid] = sg.dataset.rsug.split("|"); const r = roleList().find(x => x.id === rid), g = guestMap()[gid]; if (r && g && !r.gids.includes(gid)){ writeRole(rid, {gids:[...r.gids, gid]}); toast(g.name + " was added to this role."); } return; }
   const add = e.target.closest("[data-radd]");
   if (add){ const inp = document.getElementById("r-" + add.dataset.radd + "-pick"); if (inp){ const v = inp.value; inp.value = ""; addPerson(add.dataset.radd, v); } return; }
   const rem = e.target.closest("[data-rremove]");
@@ -4565,8 +4560,12 @@ function autoSeat(){
   // Families stay together inside each, and tables fill within each circle or group.
   const buckets = new Map();
   const circ = g => String(g.circle || "").trim().toLowerCase();
-  // VIP guests (circle "VIP", or group VIP without a circle) share one table whatever their side, like both sets of parents
-  const isVip = g => circ(g) === "vip" || (!circ(g) && g.group === "VIP");
+  // VIP guests share the VIP table(s) whatever their side: the principal sponsors (from the Entourage tab, keeping their
+  // own circles) when there's a table named VIP, and anyone with the circle "VIP" (or group VIP and no circle)
+  const sponsorIds = new Set();
+  for (const r of roleList()) if (r.id === "rl-principal" && !r.hidden) for (const p of r.members) sponsorIds.add(p.id);
+  const hasVipTable = m.list.some(t => vipTable(t.name));
+  const isVip = g => circ(g) === "vip" || (!circ(g) && g.group === "VIP") || (hasVipTable && (sponsorIds.has(g.id) || g.group === "Sponsors"));
   const bkey = g => isVip(g) ? "Any|vip" : g.side + (circ(g) ? "|c|" + circ(g) : "|g|" + g.group);
   for (const g of m.unseated.slice().sort((a, b) => seatSide(a.side) - seatSide(b.side) || G_COLL.compare(bkey(a), bkey(b)) || G_COLL.compare(familyName(a.name), familyName(b.name)) || G_COLL.compare(a.name, b.name))){
     const k = bkey(g); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(g);
@@ -4591,7 +4590,7 @@ function autoSeat(){
     for (const g of list){
       const k = headCount(g);
       const roomy = t => t.used && t.free >= k && (vipB || (t.sides.size === 1 && t.sides.has(side)));
-      const t = circle ? tabs.find(t => roomy(t) && t.circles.has(circle)) : tabs.find(t => roomy(t) && t.groups.has(group) && t.circles.has(""));
+      const t = vipB ? tabs.find(t => roomy(t) && vipTable(t.name)) : circle ? tabs.find(t => roomy(t) && t.circles.has(circle)) : tabs.find(t => roomy(t) && t.groups.has(group) && t.circles.has(""));
       if (t){ t.free -= k; put[g.id] = t.name; } else rest.push(g);
     }
     // the rest fill tables a family at a time (same last name), biggest family first, each into the fullest table it fits,
@@ -4787,7 +4786,7 @@ $("t-add").addEventListener("submit", e => {
   if (vipTable(name) && !xState["fp_t_" + tKey(name)]){
     const ct = Object.values(xState).find(v => v && v.kind === "floor" && (FP_ALIAS[v.label] || v.label) === "Couple's table") || {x:50, y:17};
     xState["fp_t_" + tKey(name)] = {kind:"floor", order:0, x:Math.max(10, ct.x - 21), y:ct.y}; xSave();
-    toast("Added " + tLabel(name) + " beside the couple’s table. Tag guests with the circle VIP and auto-seat puts them here.");
+    toast("Added " + tLabel(name) + " beside the couple’s table. Auto-seat puts your principal sponsors here (and anyone with the circle VIP).");
   } else toast("Added " + tLabel(name) + ".");
   renderAll();
 });
