@@ -4784,12 +4784,14 @@ $("t-add").addEventListener("submit", e => {
   else if (m.list.some(t => t.key === tKey(name))){ toast("That table already exists."); return; }
   addTableName(name); $("t-name").value = "";
   if (vipTable(name) && !xState["fp_t_" + tKey(name)]){
-    // VIP tables line up with the couple's table: the first on its left, the second on its right, any more just below
-    const ct = Object.values(xState).find(v => v && v.kind === "floor" && (FP_ALIAS[v.label] || v.label) === "Couple's table") || {x:50, y:17};
-    const others = settings.tables.filter(t => vipTable(t) && tKey(t) !== tKey(name)).length;
-    const spot = others === 0 ? [ct.x - 22, ct.y] : others === 1 ? [ct.x + 22, ct.y] : [ct.x + (others % 2 ? 22 : -22), ct.y + 9 * Math.floor(others / 2)];
-    xState["fp_t_" + tKey(name)] = {kind:"floor", order:0, x:Math.min(92, Math.max(8, spot[0])), y:Math.min(92, spot[1])}; xSave();
-    toast("Added " + tLabel(name) + " beside the couple’s table. Auto-seat puts your principal sponsors here (and anyone with the circle VIP).");
+    // VIP tables go beside the dance floor, turned so everyone faces it: the first on its left, the second on its right
+    // (with no dance floor, they line up with the couple's table instead)
+    const piece = l => Object.values(xState).find(v => v && v.kind === "floor" && (FP_ALIAS[v.label] || v.label) === l);
+    const df = piece("Dance floor"), ct = piece("Couple's table") || {x:50, y:17};
+    const others = settings.tables.filter(t => vipTable(t) && tKey(t) !== tKey(name)).length, sideX = others % 2 ? 1 : -1;
+    const spot = df ? [df.x + sideX * 19, df.y - 3 + 10 * Math.floor(others / 2), 1] : [ct.x + sideX * 22, ct.y + 9 * Math.floor(others / 2), 0];
+    xState["fp_t_" + tKey(name)] = {kind:"floor", order:0, x:Math.min(92, Math.max(8, spot[0])), y:Math.min(92, spot[1]), r:spot[2]}; xSave();
+    toast("Added " + tLabel(name) + " beside the dance floor. Auto-seat puts your principal sponsors here (and anyone with the circle VIP).");
   } else toast("Added " + tLabel(name) + ".");
   renderAll();
 });
@@ -4968,10 +4970,21 @@ function fpSection(){
     // chairs filled where someone sits: seat 1 at the top, going clockwise (on a long table, from the left)
     const occ = new Set(); for (const g of t.guests) if (g.rsvp !== "no" && g.seat) for (let q = g.seat; q < g.seat + headCount(g); q++) occ.add(q);
     if (rect){
-      // as wide as the room allows next to the couple's table (it scales with the screen), chairs spread along the back
-      it.style.width = Math.max(10, Math.min(30, k * 1.8)).toFixed(1) + "%";
+      // long, scaling with the screen. Lengthwise (r = 0): chairs along the back, facing the guests. Turned (r = 1),
+      // beside the dance floor: chairs on the outer side, so everyone faces the dance floor
+      const pos = xState["fp_t_" + t.key] || {}, vert = !!pos.r, outerLeft = (pos.x || 0) < 50;
+      const len = "max(" + Math.min(30, k * 1.8).toFixed(1) + "%, " + (k * 10) + "px)";
+      if (vert){ it.style.width = "40px"; it.style.height = len; } else it.style.width = len;
       for (let c2 = 0; c2 < k; c2++){ const ch = document.createElement("span"); ch.className = "fp-chair" + (occ.has(c2 + 1) ? " on" : "");
-        ch.style.left = "calc(" + ((c2 + 0.5) / k * 100).toFixed(2) + "% - 5.5px)"; ch.style.top = "calc(50% - 26.5px)"; it.append(ch); }
+        const along = "calc(" + ((c2 + 0.5) / k * 100).toFixed(2) + "% - 5.5px)";
+        if (vert){ ch.style.top = along; ch.style.left = outerLeft ? "calc(50% - 31.5px)" : "calc(50% + 20.5px)"; }
+        else { ch.style.left = along; ch.style.top = "calc(50% - 26.5px)"; }
+        it.append(ch); }
+      const rb = document.createElement("button"); rb.type = "button"; rb.className = "fp-r"; rb.textContent = "\u21BB"; rb.setAttribute("aria-label", "Turn " + tLabel(t.name));
+      // the turn button sits on the side without chairs
+      if (!vert){ rb.style.top = "auto"; rb.style.bottom = "-8px"; } else if (outerLeft){ rb.style.left = "auto"; rb.style.right = "-8px"; }
+      rb.addEventListener("pointerdown", e => e.stopPropagation());
+      rb.addEventListener("click", () => { pos.r = pos.r ? 0 : 1; xState["fp_t_" + t.key] = pos; xSave(); fpRedraw(); }); it.append(rb);
     } else for (let c2 = 0; c2 < k; c2++){ const a = c2 / k * Math.PI * 2 - Math.PI / 2, ch = document.createElement("span"); ch.className = "fp-chair" + (occ.has(c2 + 1) ? " on" : "");
       ch.style.left = "calc(50% + " + (Math.cos(a) * 36).toFixed(1) + "px - 5.5px)"; ch.style.top = "calc(50% + " + (Math.sin(a) * 36).toFixed(1) + "px - 5.5px)"; it.append(ch); }
   });
