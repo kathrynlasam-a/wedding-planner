@@ -431,20 +431,21 @@ function dressHtml(inv) {
     return m ? '<span title="' + esc(m[1]) + '" style="display:inline-block;width:13px;height:13px;border-radius:50%;background:' + m[2] + ';margin:0 2px 0 0"></span>' : '';
   }).join('');
   // the swatches stay on one line, even on a narrow phone
-  return (kind ? esc(kind) : '') + (dots ? (kind ? '<br>' : '') + '<span style="display:inline-block;white-space:nowrap;margin-top:6px;line-height:13px">' + dots + '</span>' : '');
+  return (kind ? esc(kind) : '') + (dots ? (kind ? '<br>' : '') + '<span style="display:inline-block;margin-top:6px;line-height:13px">' + dots + '</span>' : '');
 }
 function mailHtml(g, inv, title, intro, parts) {
   const link = g.code ? SITE_URL + '#' + g.code : SITE_URL;
-  const row = (k, v) => v ? '<tr><td style="padding:6px 14px 6px 0;color:#6b7a70;vertical-align:top;white-space:nowrap">' + esc(k) + '</td><td style="padding:6px 0;color:#17251d">' + v + '</td></tr>' : '';
+  // each detail is a small label with its value underneath, so it reads well at any screen width or text size
+  const row = (k, v) => v ? '<div style="margin:0 0 14px"><div style="font:600 11px/1.4 Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#8a6420">' + esc(k) + '</div><div style="margin-top:3px;color:#17251d">' + v + '</div></div>' : '';
   const place = (n, a) => n ? esc(n) + (a ? '<br><span style="color:#6b7a70">' + esc(a) + '</span>' : '') : '';
-  const details = '<table style="border-collapse:collapse;font-size:15px;margin:8px 0 0">' +
+  const details = '<div style="margin:16px 0 0;padding:16px 0 2px;border-top:1px solid #e6ebe4;font-size:15px">' +
     row('When', esc(inv.date || '') + (inv.time ? ' at ' + esc(inv.time) : '')) +
     (inv.receptionVenue && String(inv.receptionVenue).trim().toLowerCase() !== String(inv.ceremonyVenue || '').trim().toLowerCase()
       ? row('Ceremony', place(inv.ceremonyVenue, inv.ceremonyAddress)) + row('Reception', place(inv.receptionVenue, inv.receptionAddress))
       : row('Ceremony & Reception', place(inv.ceremonyVenue, inv.ceremonyAddress))) +
     row('Dress code', dressHtml(inv)) +
     (parts.seat && parts.seat.length ? row('Your seat', parts.seat.map(esc).join('<br>')) : '') +
-    '</table>';
+    '</div>';
   return '<div style="background:#f3f5f1;padding:24px 12px;font-family:Georgia,serif">' +
     '<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:14px;padding:28px 24px;border:1px solid #dfe6dd">' +
     '<p style="margin:0;text-align:center;letter-spacing:.18em;font:600 11px Arial,sans-serif;color:#8a6420;text-transform:uppercase">' + esc(inv.names || '') + '</p>' +
