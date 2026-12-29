@@ -452,7 +452,9 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
           <textarea id="r-who" maxlength="400" placeholder="One name per line"></textarea>
           <label for="r-diet">Dietary needs or allergies</label>
           <input id="r-diet" type="text" maxlength="300">
-          <label for="r-email">Your email</label>
+        </div>
+        <div id="email-box" hidden>
+          <label for="r-email" id="r-email-l">Your email</label>
           <input id="r-email" type="email" maxlength="120" autocomplete="email" inputmode="email" placeholder="name@example.com">
           <p class="hint" id="r-email-hint">We’ll email you the details, and your seat once it’s ready.</p>
         </div>
@@ -917,7 +919,13 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
     $("r-who").rows = (extra === 1 || (ask && count() === 1)) ? 1 : 3;
   }
   $("r-count").addEventListener("change", showWho);
-  attEls().forEach(r => r.addEventListener("change", () => { $("yes-only").hidden = att() !== "yes"; }));
+  // the email box shows for both answers: needed when they're coming, optional when they can't (a note confirms their reply)
+  const emailFor = a => {
+    $("email-box").hidden = !a;
+    $("r-email-l").textContent = a === "no" ? "Your email (optional)" : "Your email";
+    $("r-email-hint").textContent = a === "no" ? "Optional: we’ll send you a note to confirm your reply." : "We’ll email you the details, and your seat once it’s ready.";
+  };
+  attEls().forEach(r => r.addEventListener("change", () => { $("yes-only").hidden = att() !== "yes"; emailFor(att()); }));
   function showReplied(rp){
     const rb = $("who-replied"); rb.hidden = !rp; if (!rp) return;
     const when = rp.date ? " on " + new Date(rp.date + "T12:00:00").toLocaleDateString("en-US", {month:"long", day:"numeric"}) : "";
@@ -925,7 +933,7 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
   }
   function startReply(g){
     if (!guest || guest.id !== g.id || legacy){
-      attEls().forEach(r => { r.checked = false; }); $("yes-only").hidden = true;
+      attEls().forEach(r => { r.checked = false; }); $("yes-only").hidden = true; $("email-box").hidden = true;
       $("r-who").value = ""; $("r-diet").value = ""; $("r-msg").value = ""; $("r-email").value = ""; $("r-err").textContent = "";
     }
     guest = g; const n = legacy ? 10 : g.seats;
@@ -944,7 +952,7 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
     if (rp){
       const a = attEls().find(r => r.value === rp.attending); if (a) a.checked = true;
       if (rp.with && rp.with.length) $("r-who").value = rp.with.join("\n");
-      $("yes-only").hidden = rp.attending !== "yes";
+      $("yes-only").hidden = rp.attending !== "yes"; emailFor(rp.attending);
       const c = document.querySelector('input[name="cnt"][value="' + Math.min(rp.guests || n, n) + '"]'); if (rp.guests && c) c.checked = true;
     }
     $("r-msg").placeholder = rp ? "Leave blank to keep the message you sent before" : "Your wishes, a memory, or a few words for us";
@@ -1097,7 +1105,7 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
     const em = $("r-email").value.trim();
     // accepting needs an email (unless they gave one before), so we can send the details, their seat and reminders
     if (att() === "yes" && !em && !guest.emailHint){ err.textContent = "Please type your email so we can send you the details."; $("r-email").focus(); return; }
-    if (att() === "yes" && em && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)){ err.textContent = "Please check your email address."; $("r-email").focus(); return; }
+    if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)){ err.textContent = "Please check your email address."; $("r-email").focus(); return; }
     const was = guest.reply;
     if (!was && !$("r-msg").value.trim()){ err.textContent = "Please write us a short message."; $("r-msg").focus(); return; }
     const keepNames = was && was.attending === "yes" && count() <= (was.guests || 0);
@@ -1105,7 +1113,7 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
     btn.disabled = true; btn.textContent = "Sending…";
     try {
       const j = await call({action:"rsvp", passphrase:pass, rsvp:{
-        id:guest.id, name:guest.name, attending:att(), guests:att() === "yes" ? count() : 0, who:askWho() ? $("r-who").value.trim() : count() < 2 ? guest.name : namesKnown() ? guest.name : plusOnes() ? ($("r-who").value.trim() ? guest.name + "\n" + $("r-who").value.trim() : "") : $("r-who").value, diet:$("r-diet").value, message:$("r-msg").value, email:att() === "yes" ? em : ""}});
+        id:guest.id, name:guest.name, attending:att(), guests:att() === "yes" ? count() : 0, who:askWho() ? $("r-who").value.trim() : count() < 2 ? guest.name : namesKnown() ? guest.name : plusOnes() ? ($("r-who").value.trim() ? guest.name + "\n" + $("r-who").value.trim() : "") : $("r-who").value, diet:$("r-diet").value, message:$("r-msg").value, email:em}});
       const first = (askWho() && $("r-who").value.trim() ? $("r-who").value.trim() : guest.name).split(/\s+/)[0];
       $("done-msg").textContent = (att() === "yes" ? "We can’t wait to celebrate with you, " : "We’ll miss you, ") + first + ". " + (j.status === "updated" ? "Your reply has been updated." : "Your reply has been received.");
       $("rsvp").hidden = true; $("done").hidden = false;

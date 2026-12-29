@@ -508,9 +508,9 @@ function isOwnerEmail(to) {
   let me = ''; try { me = String(Session.getEffectiveUser().getEmail() || '').toLowerCase(); } catch (e) {}
   return !!me && String(to || '').trim().toLowerCase().replace(/\+[^@]*@/, '@') === me;
 }
-// The email after a guest replies: the details when they first say yes, and a new email whenever they change
-// their reply (how many are coming, who, their dietary needs, or that they can't come after all). Sending the
-// same reply again sends nothing, and a first "no" gets no email. Your own address always gets one, for testing.
+// The email after a guest replies: the details when they say yes, a short note when they can't come (if they
+// gave an email, which is optional then), and a new email whenever they change their reply (how many are coming,
+// who, their dietary needs, or yes/no). Sending the same reply again sends nothing. Your own address always gets one, for testing.
 function replySig(c) { return c.attending === 'Yes' ? ['Yes', c.guests, String(c.who || '').trim(), String(c.diet || '').trim()].join('|') : 'No'; }
 function mailDetails(g, c, sample) {
   const to = String(g.email || ''); if (!to) return false;
@@ -521,9 +521,8 @@ function mailDetails(g, c, sample) {
   const hi = '<p style="margin:0 0 10px">Dear ' + esc(first) + ',</p>';
   let subject, title, intro, parts;
   if (c.attending !== 'Yes') {
-    if (!lastTo) return false;
     subject = 'We\u2019ll miss you, ' + first; title = 'We\u2019ll miss you';
-    intro = hi + '<p style="margin:0 0 10px">Thank you for letting us know you can\u2019t make it. We\u2019ve updated your reply, and we\u2019ll miss you!</p>' +
+    intro = hi + '<p style="margin:0 0 10px">Thank you for letting us know you can\u2019t make it' + (lastTo ? '. We\u2019ve updated your reply, and' : '. We\u2019ve received your reply, and') + ' we\u2019ll miss you!</p>' +
       '<p style="margin:0">If your plans change, you can still change your reply from your invitation.</p>';
     parts = {noDetails: true};
   } else {
@@ -531,7 +530,7 @@ function mailDetails(g, c, sample) {
     const reply = {guests: c.guests, with: names.filter(x => nameWords(x).join(' ') !== nameWords(g.name).join(' '))};
     const showSeat = /^(yes|on|true)$/i.test(String(inv.seatingFinal || '').trim());
     const seats = c.guests === 1 ? '1 seat' : esc(c.guests) + ' seats';
-    const update = !sample && lastTo === to;   // a new address gets the full first email
+    const update = !sample && String(log.details || '') === to;   // they've had the details here before; a new address, or a first yes, gets the full first email
     subject = update ? 'Your reply is updated, ' + first : 'See you at our wedding, ' + first + '!';
     title = update ? 'Your reply is updated' : 'You\u2019re coming!';
     intro = hi + '<p style="margin:0 0 10px">' + (update
