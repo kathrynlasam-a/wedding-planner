@@ -110,6 +110,8 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
 .story h3{margin:2px 0 6px;font-family:var(--display);font-weight:600;font-size:25px;line-height:1.25}
 .story p{margin:0;color:var(--ink-2);white-space:pre-line}
 .story img{margin-top:12px;border-radius:12px;width:100%;max-height:420px;object-fit:cover;object-position:50% 28%;cursor:zoom-in}
+.story .pics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.story .pics img{margin-top:0;aspect-ratio:1;height:auto;max-height:none}
 @media (min-width:720px){
   .story::before{left:50%}
   .story li{width:50%;padding:0 34px 36px 0;text-align:right}
@@ -693,8 +695,11 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
       if (w) li.append(el("div", "when", w));
       if (title) li.append(el("h3", null, title));
       if (text) li.append(el("p", null, text));
-      const src = imgUrl(pic);
-      if (src){ const im = el("img"); im.src = src; im.alt = title || "Photo"; im.loading = "lazy"; const n = shots.push({src, cap:title}) - 1; im.onclick = () => openLb(n); li.append(im); }
+      // one photo, or two side by side (links separated by a space or comma)
+      const srcs = String(pic || "").split(/[\s,]+/).map(imgUrl).filter(Boolean).slice(0, 2);
+      const box = srcs.length > 1 ? el("div", "pics") : li;
+      srcs.forEach((src, i) => { const im = el("img"); im.src = src; im.alt = (title || "Photo") + (srcs.length > 1 ? " (photo " + (i + 1) + ")" : ""); im.loading = "lazy"; const n = shots.push({src, cap:title}) - 1; im.onclick = () => openLb(n); box.append(im); });
+      if (box !== li) li.append(box);
       sl.append(li);
     }
     $("story").hidden = !st.length && !inv.storyIntro;
