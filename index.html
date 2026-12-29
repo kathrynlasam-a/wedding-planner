@@ -798,7 +798,9 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
 
   // Once the invitation has opened on a device, a copy is kept there, so coming back opens it straight away.
   // The sheet is still asked every time, and the page updates if anything changed.
-  const CACHE = "inv-cache";
+  // the copy kept on the guest's device; a new name makes every device fetch a fresh one once
+  const CACHE = "inv-cache-2";
+  try { localStorage.removeItem("inv-cache"); } catch (e) {}
   const readCache = () => { try { const c = JSON.parse(localStorage.getItem(CACHE) || "null"); return c && c.invite && (c.code || "") === (code || "") ? c : null; } catch (e) { return null; } };
   const writeCache = j => { try { localStorage.setItem(CACHE, JSON.stringify({invite:j.invite || {}, guest:j.guest || null, code:code || ""})); } catch (e) {} };
   let replyTouched = false, lastCheck = 0, checking = false;
@@ -828,7 +830,7 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
       if (p && e.code === "passphrase"){ pass = ""; store.del("inv-pass"); }
       // the passphrase or link stopped working: the saved copy goes too, and the guest sees the gate again
       if (saved && bad){ try { localStorage.removeItem(CACHE); } catch (x) {} $("site").hidden = true; $("gate").hidden = false; }
-      if (fromGate || e.code === "code" || (saved && bad)) err.textContent = e.message;
+      if (fromGate || !saved || e.code === "code" || (saved && bad)) err.textContent = e.message;
     }
     btn.disabled = false; btn.textContent = "Open invitation";
   }
