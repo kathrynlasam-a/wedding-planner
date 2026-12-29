@@ -4504,24 +4504,103 @@ function clearSeating(removeTables){
   const n = seated.length;
   toast((n ? "Cleared the seats of " + n + (n === 1 ? " guest" : " guests") : "No one was seated") + (removeTables ? " and removed the tables." : ". Your tables are still there."));
 }
+// Auto-seat: each table keeps to one side (the bride's, the groom's, or both) and one group (family, church, work…),
+// and people with the same family name sit together. A group too small for a table of its own shares with the
+// closest group from the same side; the bride's and the groom's sides never share a table. As you face the stage,
+// the bride's side fills the tables on the left and the groom's side the right, with sponsors, the entourage and
+// family nearest the front. Anyone already seated stays put; new guests join a table of their own side and group first.
+const SEAT_ORDER = ["VIP","Sponsors","Entourage","Family","Relatives","Church","Friends","Work","Other"];
+const seatGrp = g => { const i = SEAT_ORDER.indexOf(g); return i < 0 ? SEAT_ORDER.length : i; };
+const seatSide = s => s === "Bride" ? 0 : s === "Groom" ? 1 : 2;
+function familyName(n){
+  const w = String(n || "").toLowerCase().replace(/[.,()]/g, " ").split(/\s+/).filter(x => x && !/^(jr|sr|ii|iii|iv|v)$/.test(x));
+  return w[w.length - 1] || "";
+}
+function tPos(name){ const v = xState["fp_t_" + tKey(name)]; return v && isFinite(v.x) && isFinite(v.y) ? {x:+v.x, y:+v.y} : {x:50, y:100}; }
 function autoSeat(){
-  const m = seatModel(), rest = m.unseated.slice();
-  if (!rest.length){ toast("Everyone is already seated."); return; }
-  const sideIx = Object.fromEntries(G_SIDES.map((s, i) => [Array.isArray(s) ? s[0] : s, i]));
-  rest.sort((a, b) => (sideIx[a.side] - sideIx[b.side]) || (G_GROUPS.indexOf(a.group) - G_GROUPS.indexOf(b.group)) || G_COLL.compare(a.name, b.name));
-  const tabs = m.list.map(t => ({name:t.name, free:m.seats - t.used}));
-  let ptr = 0, made = 0;
-  for (const g of rest){
-    const k = headCount(g);
-    let i = ptr; while (i < tabs.length && tabs[i].free < k) i++;
-    if (i === tabs.length){
-      const name = nextTableName(tabs.map(t => t.name));
-      tabs.push({name, free:Math.max(m.seats, k)}); addTableName(name); made++;
-    }
-    ptr = i; tabs[i].free -= k;
-    writeGuest(g.id, {table:tabs[i].name});
+  const m = seatModel(), cap = m.seats;
+  if (!m.unseated.length){ toast("Everyone is already seated."); return; }
+  const tabs = m.list.map(t => {
+    const live = t.guests.filter(g => g.rsvp !== "no");
+    return {name:t.name, free:cap - t.used, used:t.used, sides:new Set(live.map(g => g.side)), groups:new Set(live.map(g => g.group)), pos:tPos(t.name)};
+  });
+  const put = {};   // guest id -> table name
+  // 1. sort everyone into side + group, families together, and fill tables within each group
+  const buckets = new Map();
+  for (const g of m.unseated.slice().sort((a, b) => seatSide(a.side) - seatSide(b.side) || seatGrp(a.group) - seatGrp(b.group) || G_COLL.compare(familyName(a.name), familyName(b.name)) || G_COLL.compare(a.name, b.name))){
+    const k = g.side + "|" + g.group; if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(g);
   }
-  toast("Seated " + rest.length + (rest.length === 1 ? " party" : " parties") + (made ? " and added " + made + (made === 1 ? " table" : " tables") : "") + ". Move anyone you want elsewhere.");
+  const chunks = [];
+  for (const list of buckets.values()){
+    const side = list[0].side, group = list[0].group, mine = [];
+    for (const g of list){
+      const k = headCount(g);
+      const t = tabs.find(t => t.used && t.free >= k && t.sides.size === 1 && t.sides.has(side) && t.groups.has(group));
+      if (t){ t.free -= k; put[g.id] = t.name; continue; }
+      let c = mine.find(c => c.heads + k <= cap);
+      if (!c){ c = {side, group, rank:seatGrp(group), parties:[], heads:0}; mine.push(c); chunks.push(c); }
+      c.parties.push(g); c.heads += k;
+    }
+  }
+  // 2. a group with less than half a table joins a nearby group from its own side (guests marked as both sides can
+  // join either); groups far apart, like sponsors and officemates, share only when there aren't enough tables otherwise
+  const dist = (a, side, group) => a.side === side ? Math.abs(seatGrp(a.group) - seatGrp(group)) : (a.side === "Both" || side === "Both") ? Math.abs(seatGrp(a.group) - seatGrp(group)) + 0.5 : Infinity;
+  const join = (maxD, half) => {
+    const small = c => half ? c.heads * 2 <= cap : c.heads * 2 < cap;
+    for (const c of chunks.filter(small).sort((a, b) => a.heads - b.heads)){
+      if (c.merged || !small(c)) continue;
+      let best = null, bd = Infinity;
+      for (const d of chunks){
+        if (d === c || d.merged || d.heads + c.heads > cap) continue;
+        const x = dist(c, d.side, d.group);
+        if (x < bd || (x === bd && x < Infinity && d.heads > best.heads)){ best = d; bd = x; }
+      }
+      for (const t of tabs){
+        if (!t.used || t.free < c.heads || t.sides.size !== 1) continue;
+        const side = [...t.sides][0], x = Math.min(...[...t.groups].map(gr => dist(c, side, gr)));
+        if (x < bd){ best = t; bd = x; }
+      }
+      if (!best || bd > maxD) continue;
+      if (best.parties){ best.parties.push(...c.parties); best.heads += c.heads; best.rank = Math.min(best.rank, c.rank); }
+      else { best.free -= c.heads; for (const g of c.parties) put[g.id] = best.name; }
+      c.merged = true;
+    }
+  };
+  join(3, false);
+  const spareTables = tabs.filter(t => !t.used).length;
+  if (chunks.filter(c => !c.merged).length > spareTables) join(Infinity, false);
+  if (chunks.filter(c => !c.merged).length > spareTables) join(Infinity, true);
+  // 3. tables: each side takes its own half of the room, front to back, the most important groups first
+  const order = chunks.filter(c => !c.merged).sort((a, b) => a.rank - b.rank || seatSide(a.side) - seatSide(b.side));
+  const half = (side, p) => side === "Bride" ? p.x < 50 : side === "Groom" ? p.x > 50 : false;
+  const empty = tabs.filter(t => !t.used).sort((a, b) => a.pos.y - b.pos.y || Math.abs(a.pos.x - 50) - Math.abs(b.pos.x - 50) || T_COLL.compare(a.name, b.name));
+  for (const c of order){
+    let side = c.side;
+    if (side === "Both"){   // both sides: whichever half has more room to spare
+      const spare = s => empty.filter(t => half(s, t.pos)).length - order.filter(d => !d.table && d.side === s).length;
+      side = spare("Bride") >= spare("Groom") ? "Bride" : "Groom";
+    }
+    const i = empty.findIndex(t => half(side, t.pos));
+    if (i >= 0) c.table = empty.splice(i, 1)[0].name;
+  }
+  // a side with more groups than tables on its half uses the free tables at the back of the room
+  empty.sort((a, b) => b.pos.y - a.pos.y || Math.abs(a.pos.x - 50) - Math.abs(b.pos.x - 50) || T_COLL.compare(a.name, b.name));
+  for (const c of order) if (!c.table && empty.length) c.table = empty.shift().name;
+  // then new tables, each in a free spot on its side of the room, from the back
+  const names = tabs.map(t => t.name); let made = 0, moved = false;
+  for (const c of order){
+    if (c.table) continue;
+    const name = nextTableName(names); names.push(name); addTableName(name); made++; c.table = name;
+    const taken = Object.entries(xState).filter(([k, v]) => k.startsWith("fp_t_") && v && settings.tables.some(n => "fp_t_" + tKey(n) === k)).map(([, v]) => v);
+    const spot = FP_SLOTS.filter(([x, y]) => !taken.some(v => Math.abs(v.x - x) < 6 && Math.abs(v.y - y) < 6))
+      .sort((a, b) => half(c.side, {x:b[0]}) - half(c.side, {x:a[0]}) || b[1] - a[1])[0];
+    if (spot){ xState["fp_t_" + tKey(name)] = {kind:"floor", order:0, x:spot[0], y:spot[1]}; moved = true; }
+  }
+  if (moved) xSave();
+  for (const c of order) for (const g of c.parties) put[g.id] = c.table;
+  let n = 0;
+  for (const g of m.unseated) if (put[g.id]){ writeGuest(g.id, {table:put[g.id]}); n++; }
+  toast("Seated " + n + (n === 1 ? " party" : " parties") + " by side and group" + (made ? " and added " + made + (made === 1 ? " table" : " tables") : "") + ". The bride’s side is on the left as you face the stage, the groom’s on the right.");
 }
 function tRow(g, m, cur){
   const row = el("div", "g-row t-row rs-" + g.rsvp), main = el("div", "g-main"), body = el("div", "g-body");
@@ -4718,6 +4797,8 @@ const FP_HOME = {"Stage":[50,7], "Altar":[24,8], "Aisle":[50,70], "Dance floor":
   "Buffet":[4,46,1], "Lechon station":[4,72,1], "Dessert table":[96,63,1], "Cake table":[70,17], "Drinks bar":[96,44,1], "Coffee station":[96,80,1],
   "Photo booth":[11,91], "Registration":[31,95], "Guest book":[87,95], "Gift table":[69,95], "Sound and lights":[86,7],
   "Kids' corner":[12,19], "Coordinator":[7,7], "Restrooms":[93,24]};
+// up to 16 tables start in two blocks either side of an aisle to the entrance, below the dance floor
+const FP_SLOTS = [[22,49],[37,49],[63,49],[78,49],[22,64],[37,64],[63,64],[78,64],[37,79],[63,79],[22,79],[78,79],[22,34],[78,34],[37,93],[63,93]];
 const FP_SAMPLE = [["Stage",50,7],["Sound and lights",86,7],["Couple's table",50,17],["Cake table",70,17],["Dance floor",50,32],
   ["Buffet",4,46,1],["Lechon station",4,72,1],["Drinks bar",96,44,1],["Dessert table",96,63,1],["Coffee station",96,80,1],
   ["Photo booth",11,91],["Registration",31,95],["Entrance",50,97],["Gift table",69,95],["Guest book",87,95]];
@@ -4770,11 +4851,9 @@ function fpSection(){
     return it;
   };
   const cols = Math.max(2, Math.ceil(Math.sqrt(n * 1.3)));
-  // up to 16 tables start in two blocks either side of an aisle to the entrance, below the dance floor
-  const SLOTS = [[22,49],[37,49],[63,49],[78,49],[22,64],[37,64],[63,64],[78,64],[37,79],[63,79],[22,79],[78,79],[22,34],[78,34],[37,93],[63,93]];
   m.list.forEach((t, i) => {
     const c = i % cols, r = Math.floor(i / cols), rows = Math.ceil(n / cols);
-    const [x, y] = n <= SLOTS.length ? SLOTS[i] : [12 + (c + 0.5) * (76 / cols), 22 + (r + 0.5) * (66 / rows)];
+    const [x, y] = n <= FP_SLOTS.length ? FP_SLOTS[i] : [12 + (c + 0.5) * (76 / cols), 22 + (r + 0.5) * (66 / rows)];
     const it = place("fp_t_" + t.key, tLabel(t.name), t.used + "/" + m.seats, "fp-table" + (t.used > m.seats ? " over" : ""), x, y, false);
     const k = Math.min(m.seats, 16);
     // chairs filled where someone sits: seat 1 at the top, going clockwise

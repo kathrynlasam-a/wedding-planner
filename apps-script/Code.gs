@@ -498,11 +498,16 @@ function sendMail(to, subject, html) {
   MailApp.sendEmail({to: to, subject: subject, htmlBody: html, name: inviteCached().names || 'Our wedding'});
   return true;
 }
+// Your own address (or a +alias of it) always gets the email, so you can test the RSVP as often as you like
+function isOwnerEmail(to) {
+  let me = ''; try { me = String(Session.getEffectiveUser().getEmail() || '').toLowerCase(); } catch (e) {}
+  return !!me && String(to || '').trim().toLowerCase().replace(/\+[^@]*@/, '@') === me;
+}
 // The details, when a guest accepts (once per email address, so changing a reply doesn't send it again)
 function mailDetails(g, c, sample) {
   const to = String(g.email || ''); if (!to) return;
   const log = mailLog(g.id);
-  if (!sample && log.details === to) return;
+  if (!sample && log.details === to && !isOwnerEmail(to)) return;
   const inv = inviteCached(), first = String(g.name).split(/\s+/)[0];
   const reply = {guests: c.guests, with: String(c.who || '').split(/\n+/).map(x => x.trim()).filter(x => x && nameWords(x).join(' ') !== nameWords(g.name).join(' '))};
   const showSeat = /^(yes|on|true)$/i.test(String(inv.seatingFinal || '').trim());
