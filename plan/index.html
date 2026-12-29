@@ -574,6 +574,14 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
 .r-st{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .r-chip.yes .r-st{color:var(--accent)}
 .r-chip.no .r-st{color:var(--warn)}
+.r-mems{display:grid;gap:8px}
+.r-mem{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:6px 6px 6px 12px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);font-size:14px}
+.r-mem.yes{background:var(--accent-soft);border-color:transparent}
+.r-mem.no{background:var(--warn-soft);border-color:transparent;color:var(--warn)}
+.r-mem.yes .r-st{color:var(--accent)}
+.r-mem.no .r-st{color:var(--warn)}
+.r-mn{flex:1 1 180px;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.r-mem .t-sel{background:var(--surface)}
 .r-x{border:0;background:transparent;color:var(--ink-2);width:22px;height:22px;border-radius:50%;font-size:16px;line-height:1;cursor:pointer;padding:0}
 .r-x:hover{background:var(--line)}
 .r-sug{display:flex;flex-direction:column;gap:4px;max-width:560px}
@@ -3834,14 +3842,18 @@ function roleDetails(r){
   const d = el("div", "g-details");
   const field = (f, label, node) => { node.id = "r-" + r.id + "-" + f; node.dataset.rid = r.id; node.dataset.rf = f; const l = el("label", "f"); l.append(el("span", null, label), node); return l; };
   if (r.hint) d.append(el("p", "help", r.hint));
-  const mem = el("div", "r-chips");
+  // each person: whose side they're on and which group they sit with, so auto-seat puts them at that group's table
+  const mem = el("div", "r-mems");
   for (const m of r.members){
-    const c = el("span", "r-chip " + m.rsvp);
-    c.append(document.createTextNode(m.name), el("span", "r-st", R_ST[m.rsvp]));
+    const c = el("div", "r-mem " + m.rsvp), nm = el("span", "r-mn");
+    nm.append(document.createTextNode(m.name), el("span", "r-st", R_ST[m.rsvp]));
+    const sd = gOpts(document.createElement("select"), G_SIDES); sd.className = "t-sel"; sd.value = m.side; sd.dataset.rmside = m.id; sd.setAttribute("aria-label", "Side for " + m.name);
+    const gp = gOpts(document.createElement("select"), G_GROUPS); gp.className = "t-sel"; gp.value = m.group; gp.dataset.rmgroup = m.id; gp.setAttribute("aria-label", "Group " + m.name + " sits with");
     const x = el("button", "r-x", "×"); x.type = "button"; x.dataset.rremove = r.id + "|" + m.id; x.setAttribute("aria-label", "Remove " + m.name + " from this role");
-    c.append(x); mem.append(c);
+    c.append(nm, sd, gp, x); mem.append(c);
   }
   if (!r.members.length && !r.legacy.length) mem.append(el("span", "help", "Nobody picked yet."));
+  else if (r.members.length) d.append(el("p", "help", "Choose each person’s side and the group they sit with (family, church, friends…). Auto-seat puts them at that group’s table."));
   d.append(mem);
   if (r.legacy.length){
     const p = el("div", "g-sync");
@@ -3880,7 +3892,7 @@ function renderRoles(){
   rSkipped = false;
   const focusKey = act && act.dataset && act.dataset.rid ? act.dataset.rid + "|" + act.dataset.rf : "";
   const gm = guestMap(), all = roleList(gm), active = all.filter(r => !r.hidden);
-  const sig = JSON.stringify([all.map(r => [r.id, r.title, r.group, r.needed, r.gids, r.legacy, r.members.map(m => m.name + "|" + m.rsvp), r.asked, r.notes, r.hidden]), rUi.filter, [...rUi.open], rUi.confirm, rUi.showRemoved, ui.q]);
+  const sig = JSON.stringify([all.map(r => [r.id, r.title, r.group, r.needed, r.gids, r.legacy, r.members.map(m => m.name + "|" + m.rsvp + "|" + m.side + "|" + m.group), r.asked, r.notes, r.hidden]), rUi.filter, [...rUi.open], rUi.confirm, rUi.showRemoved, ui.q]);
   if (sig === rSig) return;
   rSig = sig;
   const full = active.filter(r => r.filled >= r.needed && !r.declined).length;
@@ -3917,7 +3929,7 @@ function renderRoles(){
     any = true;
     sc.count.textContent = `${act2.filter(r => r.filled >= r.needed && !r.declined).length} of ${act2.length} filled`;
     shown.forEach((r, idx) => {
-      const rs = JSON.stringify([r.title, r.needed, r.gids, r.legacy, r.members.map(m => m.name + "|" + m.rsvp), r.asked, r.notes, r.hidden, rUi.open.has(r.id), rUi.confirm === r.id]);
+      const rs = JSON.stringify([r.title, r.needed, r.gids, r.legacy, r.members.map(m => m.name + "|" + m.rsvp + "|" + m.side + "|" + m.group), r.asked, r.notes, r.hidden, rUi.open.has(r.id), rUi.confirm === r.id]);
       let c = rRows.get(r.id);
       if (!c || c.sig !== rs){
         const node = roleRow(r);
@@ -3973,7 +3985,10 @@ $("r-list").addEventListener("keydown", e => {
   const v = e.target.value; e.target.value = ""; addPerson(e.target.dataset.rid, v);
 });
 $("r-list").addEventListener("change", e => {
-  const t = e.target, f = t.dataset && t.dataset.rf; if (!f || f === "pick") return;
+  const t = e.target;
+  if (t.dataset && t.dataset.rmgroup){ writeGuest(t.dataset.rmgroup, {group:t.value}); return; }
+  if (t.dataset && t.dataset.rmside){ writeGuest(t.dataset.rmside, {side:t.value}); return; }
+  const f = t.dataset && t.dataset.rf; if (!f || f === "pick") return;
   const id = t.dataset.rid; let v;
   if (f === "asked") v = t.checked;
   else if (f === "needed") v = Math.min(40, Math.max(1, parseInt(t.value, 10) || 1));

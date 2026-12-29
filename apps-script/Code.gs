@@ -210,8 +210,9 @@ function clearGuestCache() { try { CacheService.getScriptCache().removeAll(['gue
 function replyMap() {
   return cachedJson('replies', () => {
     const sh = ss().getSheetByName('RSVPs'), map = {};
-    if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues().forEach(r => {
-      const k = String(r[1]).trim().toLowerCase(); if (k) map[k] = [String(r[0]).slice(0, 10), String(r[2]), String(r[3]), String(r[4] || '')];
+    // dietary needs (the last value) are only for the reply emails; guests never get them back
+    if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues().forEach(r => {
+      const k = String(r[1]).trim().toLowerCase(); if (k) map[k] = [String(r[0]).slice(0, 10), String(r[2]), String(r[3]), String(r[4] || ''), String(r[5] || '')];
     });
     return map;
   });
@@ -294,15 +295,17 @@ function guestAction(req) {
     if (!me) return out({ok: false, error: 'Please type the invitation code from your invitation, or open your personal link.', code: 'lookup'});
     return out({ok: true, guest: guestInfo(me)});
   }
-  // The confirmation email goes out in its own request, right after the guest sees their thank-you,
-  // so they never wait for it. It's sent once per email address (mailDetails keeps a log), so repeats are harmless.
+  // The reply email goes out in its own request, right after the guest sees their thank-you, so they never wait
+  // for it. mailDetails keeps a log, so sending the same reply again sends nothing; a changed reply gets a new email.
   if (req.action === 'mail') {
     if (!me) return out({ok: false, error: 'lookup', code: 'lookup'});
-    const g = readTable(TABS.guests)[me.id];
-    if (!g || String(g.rsvp) !== 'yes' || !g.email) return out({ok: true, sent: false});
-    const r = findReply(g) || {};
-    try { mailDetails(Object.assign({id: me.id}, g), {attending: 'Yes', guests: r.guests || parseInt(g.coming, 10) || 1, who: [String(g.name)].concat(r.with || []).join('\n')}); } catch (e) { return out({ok: false}); }
-    return out({ok: true, sent: true});
+    const g = readTable(TABS.guests)[me.id], r = g && replyMap()[String(g.name).trim().toLowerCase()];
+    if (!g || !g.email || !r) return out({ok: true, sent: false});
+    const yes = r[1] === 'Yes';
+    const c = {attending: yes ? 'Yes' : 'No', guests: yes ? (parseInt(r[2], 10) || 1) : 0, who: yes ? (r[3] || String(g.name)) : '', diet: yes ? (r[4] || '') : ''};
+    let sent = false;
+    try { sent = !!mailDetails(Object.assign({id: me.id}, g), c); } catch (e) { return out({ok: false}); }
+    return out({ok: true, sent: sent});
   }
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -326,7 +329,7 @@ function guestAction(req) {
     const status = saveRsvp(c);
     writeGuest();
     const mailTo = c.email || String(g.email || '');
-    return out({ok: true, status: status, seats: seats, mail: c.attending === 'Yes' && !!mailTo, table: show ? clip(g.table, 40) : '', seat: show && g.table ? parseInt(g.seat, 10) || 0 : 0});
+    return out({ok: true, status: status, seats: seats, mail: !!mailTo, table: show ? clip(g.table, 40) : '', seat: show && g.table ? parseInt(g.seat, 10) || 0 : 0});
   } finally { lock.releaseLock(); }
 }
 
@@ -482,13 +485,15 @@ function mailHtml(g, inv, title, intro, parts) {
       ? row('Ceremony', place(inv.ceremonyVenue, inv.ceremonyAddress)) + row('Reception', place(inv.receptionVenue, inv.receptionAddress))
       : row('Ceremony & Reception', place(inv.ceremonyVenue, inv.ceremonyAddress))) +
     row('Dress code', dressHtml(inv)) +
+    (parts.who && parts.who.length ? row('Who\u2019s coming', parts.who.map(esc).join('<br>')) : '') +
+    (parts.diet ? row('Dietary needs', esc(parts.diet)) : '') +
     (parts.seat && parts.seat.length ? row('Your seat', parts.seat.map(esc).join('<br>')) : '') +
     '</div>';
   return '<div style="background:#f3f5f1;padding:24px 12px;font-family:Georgia,serif">' +
     '<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:14px;padding:28px 24px;border:1px solid #dfe6dd">' +
     '<p style="margin:0;text-align:center;letter-spacing:.18em;font:600 11px Arial,sans-serif;color:#8a6420;text-transform:uppercase">' + esc(inv.names || '') + '</p>' +
     '<h1 style="margin:10px 0 14px;text-align:center;font-weight:normal;font-style:italic;font-size:28px;color:#2f5740">' + esc(title) + '</h1>' +
-    '<div style="font:15px/1.6 Arial,sans-serif;color:#17251d">' + intro + details + (parts.extra || '') + '</div>' +
+    '<div style="font:15px/1.6 Arial,sans-serif;color:#17251d">' + intro + (parts.noDetails ? '' : details) + (parts.extra || '') + '</div>' +
     '<p style="text-align:center;margin:24px 0 6px"><a href="' + esc(link) + '" style="display:inline-block;background:#2f5740;color:#ffffff;text-decoration:none;padding:12px 26px;border-radius:999px;font:600 15px Arial,sans-serif">Open your invitation</a></p>' +
     (inv.contact ? '<p style="text-align:center;font:13px Arial,sans-serif;color:#6b7a70;margin:14px 0 0">Questions? ' + esc(inv.contact) + '</p>' : '') +
     '</div></div>';
@@ -503,18 +508,41 @@ function isOwnerEmail(to) {
   let me = ''; try { me = String(Session.getEffectiveUser().getEmail() || '').toLowerCase(); } catch (e) {}
   return !!me && String(to || '').trim().toLowerCase().replace(/\+[^@]*@/, '@') === me;
 }
-// The details, when a guest accepts (once per email address, so changing a reply doesn't send it again)
+// The email after a guest replies: the details when they first say yes, and a new email whenever they change
+// their reply (how many are coming, who, their dietary needs, or that they can't come after all). Sending the
+// same reply again sends nothing, and a first "no" gets no email. Your own address always gets one, for testing.
+function replySig(c) { return c.attending === 'Yes' ? ['Yes', c.guests, String(c.who || '').trim(), String(c.diet || '').trim()].join('|') : 'No'; }
 function mailDetails(g, c, sample) {
-  const to = String(g.email || ''); if (!to) return;
-  const log = mailLog(g.id);
-  if (!sample && log.details === to && !isOwnerEmail(to)) return;
+  const to = String(g.email || ''); if (!to) return false;
+  const log = sample ? {} : mailLog(g.id), sig = replySig(c);
+  const lastTo = String(log.to || log.details || '');   // where their last reply email went (older logs kept only "details")
+  if (!sample && lastTo === to && log.sig === sig && !isOwnerEmail(to)) return false;
   const inv = inviteCached(), first = String(g.name).split(/\s+/)[0];
-  const reply = {guests: c.guests, with: String(c.who || '').split(/\n+/).map(x => x.trim()).filter(x => x && nameWords(x).join(' ') !== nameWords(g.name).join(' '))};
-  const showSeat = /^(yes|on|true)$/i.test(String(inv.seatingFinal || '').trim());
-  const intro = '<p style="margin:0 0 10px">Dear ' + esc(first) + ',</p><p style="margin:0 0 10px">Thank you for saying yes! We have ' + (c.guests === 1 ? '1 seat' : esc(c.guests) + ' seats') + ' ready for you. Here are the details for the day.</p>';
-  const extra = showSeat ? '' : '<p style="margin:16px 0 0">We\u2019ll email you your table and seat once our seating is final.</p>';
-  if (sendMail(to, (sample ? '[Sample] ' : '') + 'See you at our wedding, ' + first + '!', mailHtml(g, inv, 'You\u2019re coming!', intro, {seat: showSeat ? seatLines(g, reply) : [], extra: extra})) && !sample)
-    mailMark(g.id, {details: to});
+  const hi = '<p style="margin:0 0 10px">Dear ' + esc(first) + ',</p>';
+  let subject, title, intro, parts;
+  if (c.attending !== 'Yes') {
+    if (!lastTo) return false;
+    subject = 'We\u2019ll miss you, ' + first; title = 'We\u2019ll miss you';
+    intro = hi + '<p style="margin:0 0 10px">Thank you for letting us know you can\u2019t make it. We\u2019ve updated your reply, and we\u2019ll miss you!</p>' +
+      '<p style="margin:0">If your plans change, you can still change your reply from your invitation.</p>';
+    parts = {noDetails: true};
+  } else {
+    const names = String(c.who || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
+    const reply = {guests: c.guests, with: names.filter(x => nameWords(x).join(' ') !== nameWords(g.name).join(' '))};
+    const showSeat = /^(yes|on|true)$/i.test(String(inv.seatingFinal || '').trim());
+    const seats = c.guests === 1 ? '1 seat' : esc(c.guests) + ' seats';
+    const update = !sample && lastTo === to;   // a new address gets the full first email
+    subject = update ? 'Your reply is updated, ' + first : 'See you at our wedding, ' + first + '!';
+    title = update ? 'Your reply is updated' : 'You\u2019re coming!';
+    intro = hi + '<p style="margin:0 0 10px">' + (update
+      ? 'Thanks for letting us know. We now have ' + seats + ' ready for you. Here are your updated details.'
+      : 'Thank you for saying yes! We have ' + seats + ' ready for you. Here are the details for the day.') + '</p>';
+    parts = {who: c.guests > 1 ? names : [], diet: String(c.diet || '').trim(), seat: showSeat ? seatLines(g, reply) : [],
+      extra: showSeat ? '' : '<p style="margin:16px 0 0">We\u2019ll email you your table and seat once our seating is final.</p>'};
+  }
+  const ok = sendMail(to, (sample ? '[Sample] ' : '') + subject, mailHtml(g, inv, title, intro, parts));
+  if (ok && !sample) mailMark(g.id, {to: to, sig: sig, details: c.attending === 'Yes' ? to : String(log.details || '')});
+  return ok;
 }
 // Every morning: seat emails once seating is final, and the one-month and one-week reminders.
 function dailyMail() {
