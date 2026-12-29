@@ -4561,29 +4561,49 @@ function autoSeat(){
   for (const g of m.unseated.slice().sort((a, b) => seatSide(a.side) - seatSide(b.side) || G_COLL.compare(bkey(a), bkey(b)) || G_COLL.compare(familyName(a.name), familyName(b.name)) || G_COLL.compare(a.name, b.name))){
     const k = bkey(g); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(g);
   }
-  // a circle's place in the room follows the group most of its people belong to (the entourage and sponsors
-  // count only when that's all it has), so a circle of friends with one bridesmaid sits where friends sit
-  const mainGroup = list => {
-    const tally = {}; for (const g of list) tally[g.group] = (tally[g.group] || 0) + headCount(g);
-    const role = x => x === "Entourage" || x === "Sponsors";
-    return Object.keys(tally).sort((a, b) => (role(a) - role(b)) || (tally[b] - tally[a]) || (seatGrp(a) - seatGrp(b)))[0];
+  // a circle's place in the room follows the group most of its people belong to (the entourage and sponsors count
+  // only when that's all it has: then a group named in the circle, like "Church", or their own), so a circle of
+  // friends with two bridesmaids sits where friends sit
+  const ROLE = x => x === "Entourage" || x === "Sponsors";
+  const mainGroup = (list, circle) => {
+    const tally = {}; for (const g of list) if (!ROLE(g.group)) tally[g.group] = (tally[g.group] || 0) + headCount(g);
+    const best = Object.keys(tally).sort((a, b) => tally[b] - tally[a] || seatGrp(a) - seatGrp(b))[0];
+    return best || G_GROUPS.find(x => !ROLE(x) && x !== "Other" && circle.includes(x.toLowerCase().replace(/s$/, ""))) || list[0].group;
   };
+  const heads = l => l.reduce((n, g) => n + headCount(g), 0);
   const chunks = [];
   for (const list of buckets.values()){
-    const side = list[0].side, circle = circ(list[0]), group = circle ? mainGroup(list) : list[0].group, mine = [];
+    const side = list[0].side, circle = circ(list[0]), group = circle ? mainGroup(list, circle) : list[0].group, mine = [], rest = [];
+    // anyone joining a table that already seats their circle (or group) goes there first
     for (const g of list){
       const k = headCount(g);
       const roomy = t => t.used && t.free >= k && t.sides.size === 1 && t.sides.has(side);
       const t = circle ? tabs.find(t => roomy(t) && t.circles.has(circle)) : tabs.find(t => roomy(t) && t.groups.has(group) && t.circles.has(""));
-      if (t){ t.free -= k; put[g.id] = t.name; continue; }
-      let c = mine.find(c => c.heads + k <= cap);
-      if (!c){ c = {side, group, rank:seatGrp(group), parties:[], heads:0}; mine.push(c); chunks.push(c); }
-      c.parties.push(g); c.heads += k;
+      if (t){ t.free -= k; put[g.id] = t.name; } else rest.push(g);
+    }
+    // the rest fill tables a family at a time (same last name), biggest family first, each into the fullest table it fits,
+    // so a circle bigger than one table splits between families, not through one
+    const fams = new Map();
+    for (const g of rest){ const f = familyName(g.name); if (!fams.has(f)) fams.set(f, []); fams.get(f).push(g); }
+    const fresh = () => { const c = {side, group, circle, rank:seatGrp(group), parties:[], heads:0}; mine.push(c); chunks.push(c); return c; };
+    for (const fam of [...fams.values()].sort((a, b) => heads(b) - heads(a))){
+      const h = heads(fam);
+      if (h <= cap){
+        const c = mine.filter(c => c.heads + h <= cap).sort((a, b) => b.heads - a.heads)[0] || fresh();
+        c.parties.push(...fam); c.heads += h;
+      } else for (const g of fam){ const c = mine.find(c => c.heads + headCount(g) <= cap) || fresh(); c.parties.push(g); c.heads += headCount(g); }
     }
   }
   // 2. a group with less than half a table joins a nearby group from its own side (guests marked as both sides can
   // join either); groups far apart, like sponsors and officemates, share only when there aren't enough tables otherwise
   const dist = (a, side, group) => a.side === side ? Math.abs(seatGrp(a.group) - seatGrp(group)) : (a.side === "Both" || side === "Both") ? Math.abs(seatGrp(a.group) - seatGrp(group)) + 0.5 : Infinity;
+  // relatives: they share a last name, or one's circle names the other's family ("Lasam family")
+  const kin = (c, d) => {
+    const fc = new Set(c.parties.map(g => familyName(g.name))), fd = new Set(d.parties.map(g => familyName(g.name)));
+    for (const f of fc) if (f && (fd.has(f) || String(d.circle || "").includes(f))) return true;
+    for (const f of fd) if (f && String(c.circle || "").includes(f)) return true;
+    return false;
+  };
   const join = (maxD, half) => {
     const small = c => half ? c.heads * 2 <= cap : c.heads * 2 < cap;
     for (const c of chunks.filter(small).sort((a, b) => a.heads - b.heads)){
@@ -4591,7 +4611,7 @@ function autoSeat(){
       let best = null, bd = Infinity;
       for (const d of chunks){
         if (d === c || d.merged || d.heads + c.heads > cap) continue;
-        const x = dist(c, d.side, d.group);
+        const x = dist(c, d.side, d.group) - (kin(c, d) ? 0.25 : 0);
         if (x < bd || (x === bd && x < Infinity && d.heads > best.heads)){ best = d; bd = x; }
       }
       for (const t of tabs){
@@ -4600,7 +4620,7 @@ function autoSeat(){
         if (x < bd){ best = t; bd = x; }
       }
       if (!best || bd > maxD) continue;
-      if (best.parties){ best.parties.push(...c.parties); best.heads += c.heads; best.rank = Math.min(best.rank, c.rank); }
+      if (best.parties){ best.parties.push(...c.parties); best.heads += c.heads; best.rank = Math.min(best.rank, c.rank); best.circle = [best.circle, c.circle].filter(Boolean).join(" "); }
       else { best.free -= c.heads; for (const g of c.parties) put[g.id] = best.name; }
       c.merged = true;
     }
