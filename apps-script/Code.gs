@@ -309,21 +309,23 @@ function guestAction(req) {
   try {
     // An RSVP must come with that invitation's own code, and can't use more seats than it has.
     if (!me || String((req.rsvp || {}).id || '') !== me.id) return out({ok: false, error: 'Please find your invitation with the invitation code first.', code: 'lookup'});
-    const docs = readTable(TABS.guests), g = docs[me.id];
-    if (!g || !g.name || String(g.list || '') === 'B' || String(g.code || '').toLowerCase() !== String(req.code || '').trim().toLowerCase()) return out({ok: false, error: 'Please find your invitation with the invitation code first.', code: 'lookup'});
-    const seats = guestSeats(g);
+    // the invitation code was already checked (and B-list guests left out) when finding the guest above
+    const g = me;
+    if (!g || !g.name) return out({ok: false, error: 'Please find your invitation with the invitation code first.', code: 'lookup'});
+    const seats = g.seats;
     const c = cleanRsvp(req.rsvp, seats);
     c.name = clip(g.name, 120);
     if (!c.attending) return out({ok: false, error: 'Please choose whether you can come.'});
     if (c.attending === 'Yes' && !c.email && !String(g.email || '')) return out({ok: false, error: 'Please type your email so we can send you the details.'});
-    const status = saveRsvp(c);
-    // the reply, how many are actually coming (so the planner frees seats they won't use) and their email, in one go
+    // Read everything first, then write everything together: a read in between makes Google save the sheet first, which is slow.
+    const show = c.attending === 'Yes' && seatsOpen();   // once they accept, they can see their table and seat straight away
+    // the reply, how many are actually coming (so the planner frees seats they won't use) and their email
     const fields = {rsvp: c.attending === 'Yes' ? 'yes' : 'no', coming: c.attending === 'Yes' ? c.guests : 0};
     if (c.email) fields.email = c.email;
-    updateGuest(me.id, fields);
+    const writeGuest = guestWriter(me.id, fields);
+    const status = saveRsvp(c);
+    writeGuest();
     const mailTo = c.email || String(g.email || '');
-    // once they accept, they can see their table and seat straight away
-    const show = c.attending === 'Yes' && seatsOpen();
     return out({ok: true, status: status, seats: seats, mail: c.attending === 'Yes' && !!mailTo, table: show ? clip(g.table, 40) : '', seat: show && g.table ? parseInt(g.seat, 10) || 0 : 0});
   } finally { lock.releaseLock(); }
 }
@@ -374,20 +376,24 @@ function savePhoto(p) {
   return out({ok: true});
 }
 
-// Write several fields of one guest with a single read of the guest list (adding any new column), so the planner shows them.
-function updateGuest(id, fields) {
+// Several fields of one guest, with a single read of the guest list (adding any new column), so the planner shows them.
+// guestWriter reads now and returns a function that writes later, so a reply can do all its reading before any writing.
+function guestWriter(id, fields) {
   const sh = ss().getSheetByName(TABS.guests);
-  if (!sh || sh.getLastRow() < 2) return;
+  if (!sh || sh.getLastRow() < 2) return () => {};
   const v = sh.getDataRange().getValues(), head = v[0].map(String), keys = Object.keys(fields);
-  keys.forEach(k => { if (head.indexOf(k) < 0) { head.push(k); sh.getRange(1, head.length).setValue(k).setFontWeight('bold'); } });
-  for (let i = 1; i < v.length; i++) {
-    if (String(v[i][0]) !== id) continue;
-    const cells = keys.map(k => sh.getRange(i + 1, head.indexOf(k) + 1));
+  let row = 0;
+  for (let i = 1; i < v.length; i++) if (String(v[i][0]) === id) { row = i + 1; break; }
+  if (!row) return () => {};
+  return () => {
+    keys.forEach(k => { if (head.indexOf(k) < 0) { head.push(k); sh.getRange(1, head.length).setValue(k).setFontWeight('bold'); } });
+    const cells = keys.map(k => sh.getRange(row, head.indexOf(k) + 1));
     sh.getRangeList(cells.map(c => c.getA1Notation())).setNumberFormat('@');
     cells.forEach((c, j) => c.setValue(fields[keys[j]]));
-    clearGuestCache(); bump(); return;
-  }
+    clearGuestCache(); bump();
+  };
 }
+function updateGuest(id, fields) { guestWriter(id, fields)(); }
 // Write one field of a guest on the guest list (adding the column if it's new), so the planner shows it.
 function setGuestField(id, key, value) {
   const sh = ss().getSheetByName(TABS.guests);
