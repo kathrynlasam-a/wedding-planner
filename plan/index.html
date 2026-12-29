@@ -529,7 +529,7 @@ button.g-stat:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .g-stat.yes .v{color:var(--accent)}
 .g-stat.no .v{color:var(--warn)}
 .g-sync{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;background:var(--gold-soft);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:14px}
-.g-add{display:grid;grid-template-columns:minmax(0,2fr) 90px minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr) auto;gap:12px;align-items:end;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.g-add{display:grid;grid-template-columns:minmax(0,2fr) 80px minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.8fr) auto;gap:12px;align-items:end;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
 .g-add .g-wide{grid-column:1 / -1}
 .g-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
 .g-groups{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}
@@ -582,6 +582,7 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
 .r-mem.no .r-st{color:var(--warn)}
 .r-mn{flex:1 1 180px;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
 .r-mem .t-sel{background:var(--surface)}
+.r-mem .r-circ{width:150px;border-radius:999px}
 .r-x{border:0;background:transparent;color:var(--ink-2);width:22px;height:22px;border-radius:50%;font-size:16px;line-height:1;cursor:pointer;padding:0}
 .r-x:hover{background:var(--line)}
 .r-sug{display:flex;flex-direction:column;gap:4px;max-width:560px}
@@ -875,6 +876,8 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
           <label class="f"><span>People</span><input id="g-party" type="number" min="1" max="20" value="1" inputmode="numeric"></label>
           <label class="f"><span>Side</span><select id="g-side"></select></label>
           <label class="f"><span>Group</span><select id="g-group"></select></label>
+          <label class="f"><span>Circle (optional)</span><input id="g-circle" list="g-circles" maxlength="40" placeholder="e.g. College" autocomplete="off"></label>
+          <datalist id="g-circles"></datalist>
           <label class="f"><span>List</span><select id="g-addlist" title="A list: invite now. B list: invite only if seats open up"></select></label>
           <div class="add-actions"><button type="submit" class="btn btn-primary">Add guest</button></div>
           <div class="g-wide"><button type="button" class="link" id="g-bulk-toggle" aria-expanded="false" aria-controls="g-bulk-box">Paste many names at once</button></div>
@@ -3354,7 +3357,7 @@ function cleanGuest(g){
     sent: g.sent === true, created: typeof g.created === "number" ? g.created : 0,
     code: typeof g.code === "string" && /^[a-z0-9-]{6,40}$/.test(g.code) ? g.code : "",
     seat: Number.isInteger(g.seat) && g.seat >= 1 && g.seat <= 99 ? g.seat : 0,
-    email: str(g.email, 120),
+    email: str(g.email, 120), circle: str(g.circle, 40),
     coming: Number.isInteger(g.coming) && g.coming >= 0 && g.coming <= 20 ? g.coming : 0,
     list: g.list === "B" ? "B" : "A",
   };
@@ -3472,7 +3475,7 @@ function guestRow(g){
   const main = el("div", "g-main");
   const body = el("button", "g-body"); body.type = "button"; body.dataset.gtoggle = g.id; body.setAttribute("aria-expanded", String(open));
   body.append(el("span", "g-name", g.name || "Unnamed guest"));
-  const meta = [g.list === "B" ? "B list" : "", G_SIDE_LABEL[g.side], g.group, g.party > 1 ? "Party of " + g.party + (headCount(g) < g.party ? " (" + headCount(g) + " coming)" : "") : "", g.table ? "Table " + g.table + (g.seat ? ", " + seatLabel(g).toLowerCase() : "") : "", g.sent ? "Invitation sent" : "", gRoleMap[g.id] ? "Role: " + gRoleMap[g.id].join(", ") : ""].filter(Boolean).join(" · ");
+  const meta = [g.list === "B" ? "B list" : "", G_SIDE_LABEL[g.side], g.group + (g.circle ? " (" + g.circle + ")" : ""), g.party > 1 ? "Party of " + g.party + (headCount(g) < g.party ? " (" + headCount(g) + " coming)" : "") : "", g.table ? "Table " + g.table + (g.seat ? ", " + seatLabel(g).toLowerCase() : "") : "", g.sent ? "Invitation sent" : "", gRoleMap[g.id] ? "Role: " + gRoleMap[g.id].join(", ") : ""].filter(Boolean).join(" · ");
   body.append(el("span", "g-meta", meta));
   const sel = gOpts(document.createElement("select"), G_RSVP);
   sel.className = "g-rsvp"; sel.id = "g-" + g.id + "-rsvp"; sel.dataset.gid = g.id; sel.dataset.gf = "rsvp"; sel.value = g.rsvp;
@@ -3487,6 +3490,10 @@ function guestRow(g){
   if (open) row.append(guestDetails(g));
   return row;
 }
+// a circle is a smaller group inside a group, like high school or college friends; guests in the same circle sit together
+const circleField = l => { const i = l.querySelector("input"); i.setAttribute("list", "g-circles"); i.placeholder = "For example: High school, College"; return l; };
+function circleList(){ const seen = new Map(); for (const g of guestList()) if (g.circle){ const k = g.circle.toLowerCase(); if (!seen.has(k)) seen.set(k, g.circle); } return [...seen.values()].sort((a, b) => G_COLL.compare(a, b)); }
+function fillCircles(){ const dl = $("g-circles"), want = circleList(); if (dl.dataset.v === want.join("|")) return; dl.dataset.v = want.join("|"); dl.replaceChildren(...want.map(c => { const o = document.createElement("option"); o.value = c; return o; })); }
 function guestDetails(g){
   const d = el("div", "g-details");
   const grid = el("div", "f-grid");
@@ -3496,7 +3503,7 @@ function guestDetails(g){
   const side = gOpts(document.createElement("select"), G_SIDES); side.value = g.side;
   const group = gOpts(document.createElement("select"), G_GROUPS); group.value = g.group;
   const lst = gOpts(document.createElement("select"), G_LISTS); lst.value = g.list;
-  grid.append(text("name", "Name", g.name, 120), field("party", "People in this party", party), field("side", "Side", side), field("group", "Group", group), field("list", "List", lst), text("table", "Table", g.table, 40), text("meal", "Meal or dietary needs", g.meal, 80));
+  grid.append(text("name", "Name", g.name, 120), field("party", "People in this party", party), field("side", "Side", side), field("group", "Group", group), circleField(text("circle", "Circle (optional)", g.circle, 40)), field("list", "List", lst), text("table", "Table", g.table, 40), text("meal", "Meal or dietary needs", g.meal, 80));
   // their email (from their RSVP, or typed here) gets the details, their seat and the reminders; how many are coming once they accept
   const em = text("email", "Email", g.email, 120); em.querySelector("input").type = "email"; em.querySelector("input").inputMode = "email";
   const cm = document.createElement("input"); cm.type = "number"; cm.min = "0"; cm.max = String(g.party); cm.inputMode = "numeric"; cm.value = g.coming ? String(g.coming) : ""; cm.placeholder = String(g.party);
@@ -3540,6 +3547,7 @@ function renderGuests(){
   const sig = JSON.stringify([all, gRoleMap, gUi.filter, gUi.group, gUi.side, gUi.sort, [...gUi.open], gUi.confirm, ui.q, settings.guests]);
   if (sig === gSig) return;
   gSig = sig;
+  fillCircles();
   // only the A list counts; the B list waits until seats open up
   const A = all.filter(g => g.list !== "B"), BL = all.filter(g => g.list === "B");
   const heads = f => A.filter(f).reduce((s, g) => s + g.party, 0), coming = f => A.filter(f).reduce((s, g) => s + headCount(g), 0);
@@ -3590,7 +3598,7 @@ function renderGuests(){
   $("g-gfilter").value = gUi.group === "plus" ? "all" : gUi.group; $("g-sfilter").value = gUi.side; $("g-sort").value = gUi.sort;
   const q = ui.q.trim().toLowerCase();
   const pool = q ? all : gUi.filter === "b" ? BL : A;
-  const shown = pool.filter(g => (q || gUi.filter === "all" || gUi.filter === "b" || g.rsvp === gUi.filter) && (gUi.group === "all" || g.group === gUi.group || (gUi.group === "plus" && g.party > namedCount(g.name, g.party))) && (gUi.side === "all" || g.side === gUi.side) && (!q || (g.name + " " + g.group + " " + g.table + " " + g.meal + " " + g.notes + " " + G_SIDE_LABEL[g.side]).toLowerCase().includes(q)));
+  const shown = pool.filter(g => (q || gUi.filter === "all" || gUi.filter === "b" || g.rsvp === gUi.filter) && (gUi.group === "all" || g.group === gUi.group || (gUi.group === "plus" && g.party > namedCount(g.name, g.party))) && (gUi.side === "all" || g.side === gUi.side) && (!q || (g.name + " " + g.group + " " + g.circle + " " + g.table + " " + g.meal + " " + g.notes + " " + G_SIDE_LABEL[g.side]).toLowerCase().includes(q)));
   if (gUi.sort !== "name") shown.sort((a, b) => G_CMP[gUi.sort](a, b));
   const list = $("g-list"); list.replaceChildren(...shown.map(guestRow));
   list.hidden = shown.length === 0;
@@ -3601,7 +3609,7 @@ function renderGuests(){
 $("g-add").addEventListener("submit", e => {
   e.preventDefault();
   const party = Math.min(20, Math.max(1, parseInt($("g-party").value, 10) || 1));
-  const side = $("g-side").value, group = $("g-group").value, glist = $("g-addlist").value === "B" ? "B" : "A";
+  const side = $("g-side").value, group = $("g-group").value, glist = $("g-addlist").value === "B" ? "B" : "A", circle = $("g-circle").value.trim().slice(0, 40);
   let names = gUi.bulk
     ? $("g-bulk").value.split(/\r?\n/).map(s => s.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim()).filter(Boolean)
     : [$("g-name").value.trim()].filter(Boolean);
@@ -3609,7 +3617,7 @@ $("g-add").addEventListener("submit", e => {
   let msg = (names.length === 1 ? "Guest added" : names.length + " guests added") + (glist === "B" ? " to the B list." : ".");
   if (names.length > 40){ names = names.slice(0, 40); msg = "Added the first 40 names. Paste the rest in a second batch."; }
   const t = Date.now();
-  names.forEach((name, i) => writeGuest("g" + (t + i).toString(36) + Math.random().toString(36).slice(2, 6), {name:name.slice(0, 120), side, group, rsvp:"pending", party:gUi.bulk ? Math.max(party, namedCount(name, 20)) : party, table:"", meal:"", notes:"", sent:false, created:t + i, list:glist}));
+  names.forEach((name, i) => writeGuest("g" + (t + i).toString(36) + Math.random().toString(36).slice(2, 6), {name:name.slice(0, 120), side, group, rsvp:"pending", party:gUi.bulk ? Math.max(party, namedCount(name, 20)) : party, table:"", meal:"", notes:"", sent:false, created:t + i, list:glist, ...(circle ? {circle} : {})}));
   $("g-name").value = ""; $("g-bulk").value = ""; $("g-party").value = "1"; gPartyTouched = false;
   gUi.filter = glist === "B" ? "b" : "all"; if (ui.q){ ui.q = ""; $("q").value = ""; }
   toast(msg);
@@ -3849,11 +3857,13 @@ function roleDetails(r){
     nm.append(document.createTextNode(m.name), el("span", "r-st", R_ST[m.rsvp]));
     const sd = gOpts(document.createElement("select"), G_SIDES); sd.className = "t-sel"; sd.value = m.side; sd.dataset.rmside = m.id; sd.setAttribute("aria-label", "Side for " + m.name);
     const gp = gOpts(document.createElement("select"), G_GROUPS); gp.className = "t-sel"; gp.value = m.group; gp.dataset.rmgroup = m.id; gp.setAttribute("aria-label", "Group " + m.name + " sits with");
+    const ci = document.createElement("input"); ci.type = "text"; ci.className = "t-sel r-circ"; ci.maxLength = 40; ci.autocomplete = "off"; ci.value = m.circle; ci.placeholder = "Circle (optional)";
+    ci.setAttribute("list", "g-circles"); ci.dataset.rmcircle = m.id; ci.dataset.rf = "mcircle"; ci.setAttribute("aria-label", "Circle for " + m.name + ", like high school or college");
     const x = el("button", "r-x", "×"); x.type = "button"; x.dataset.rremove = r.id + "|" + m.id; x.setAttribute("aria-label", "Remove " + m.name + " from this role");
-    c.append(nm, sd, gp, x); mem.append(c);
+    c.append(nm, sd, gp, ci, x); mem.append(c);
   }
   if (!r.members.length && !r.legacy.length) mem.append(el("span", "help", "Nobody picked yet."));
-  else if (r.members.length) d.append(el("p", "help", "Choose each person’s side and the group they sit with (family, church, friends…). Auto-seat puts them at that group’s table."));
+  else if (r.members.length) d.append(el("p", "help", "Choose each person’s side and the group they sit with (family, church, friends…), and a circle if you like (high school, college…). Auto-seat puts them at that group’s table."));
   d.append(mem);
   if (r.legacy.length){
     const p = el("div", "g-sync");
@@ -3892,7 +3902,7 @@ function renderRoles(){
   rSkipped = false;
   const focusKey = act && act.dataset && act.dataset.rid ? act.dataset.rid + "|" + act.dataset.rf : "";
   const gm = guestMap(), all = roleList(gm), active = all.filter(r => !r.hidden);
-  const sig = JSON.stringify([all.map(r => [r.id, r.title, r.group, r.needed, r.gids, r.legacy, r.members.map(m => m.name + "|" + m.rsvp + "|" + m.side + "|" + m.group), r.asked, r.notes, r.hidden]), rUi.filter, [...rUi.open], rUi.confirm, rUi.showRemoved, ui.q]);
+  const sig = JSON.stringify([all.map(r => [r.id, r.title, r.group, r.needed, r.gids, r.legacy, r.members.map(m => m.name + "|" + m.rsvp + "|" + m.side + "|" + m.group + "|" + m.circle), r.asked, r.notes, r.hidden]), rUi.filter, [...rUi.open], rUi.confirm, rUi.showRemoved, ui.q]);
   if (sig === rSig) return;
   rSig = sig;
   const full = active.filter(r => r.filled >= r.needed && !r.declined).length;
@@ -3929,7 +3939,7 @@ function renderRoles(){
     any = true;
     sc.count.textContent = `${act2.filter(r => r.filled >= r.needed && !r.declined).length} of ${act2.length} filled`;
     shown.forEach((r, idx) => {
-      const rs = JSON.stringify([r.title, r.needed, r.gids, r.legacy, r.members.map(m => m.name + "|" + m.rsvp + "|" + m.side + "|" + m.group), r.asked, r.notes, r.hidden, rUi.open.has(r.id), rUi.confirm === r.id]);
+      const rs = JSON.stringify([r.title, r.needed, r.gids, r.legacy, r.members.map(m => m.name + "|" + m.rsvp + "|" + m.side + "|" + m.group + "|" + m.circle), r.asked, r.notes, r.hidden, rUi.open.has(r.id), rUi.confirm === r.id]);
       let c = rRows.get(r.id);
       if (!c || c.sig !== rs){
         const node = roleRow(r);
@@ -3988,6 +3998,7 @@ $("r-list").addEventListener("change", e => {
   const t = e.target;
   if (t.dataset && t.dataset.rmgroup){ writeGuest(t.dataset.rmgroup, {group:t.value}); return; }
   if (t.dataset && t.dataset.rmside){ writeGuest(t.dataset.rmside, {side:t.value}); return; }
+  if (t.dataset && t.dataset.rmcircle){ writeGuest(t.dataset.rmcircle, {circle:t.value.trim().slice(0, 40)}); return; }
   const f = t.dataset && t.dataset.rf; if (!f || f === "pick") return;
   const id = t.dataset.rid; let v;
   if (f === "asked") v = t.checked;
@@ -4360,8 +4371,8 @@ const exRsvp = k => (G_RSVP.find(x => x[0] === k) || ["", ""])[1];
 function exGuests(){
   const rm = {};
   for (const r of roleList()) if (!r.hidden) for (const m of r.members) (rm[m.id] = rm[m.id] || []).push(r.title);
-  return [["Name","Side","Group","List","People","Coming","RSVP","Table","Seat","Meal or dietary needs","Notes","Email","Invitation sent","Role","Personal invitation link"],
-    ...guestList().map(g => [g.name, G_SIDE_LABEL[g.side], g.group, g.list === "B" ? "B list" : "A list", g.party, g.rsvp === "yes" ? headCount(g) : "", exRsvp(g.rsvp), g.table, seatLabel(g), g.meal, g.notes, g.email, g.sent ? "Yes" : "No", (rm[g.id] || []).join("; "), guestLink(g)])];
+  return [["Name","Side","Group","Circle","List","People","Coming","RSVP","Table","Seat","Meal or dietary needs","Notes","Email","Invitation sent","Role","Personal invitation link"],
+    ...guestList().map(g => [g.name, G_SIDE_LABEL[g.side], g.group, g.circle, g.list === "B" ? "B list" : "A list", g.party, g.rsvp === "yes" ? headCount(g) : "", exRsvp(g.rsvp), g.table, seatLabel(g), g.meal, g.notes, g.email, g.sent ? "Yes" : "No", (rm[g.id] || []).join("; "), guestLink(g)])];
 }
 function exRoles(){
   return [["Section","Role","People needed","Filled","Who","Waiting for a yes","Notes","Removed from list"],
@@ -4520,7 +4531,7 @@ function clearSeating(removeTables){
   toast((n ? "Cleared the seats of " + n + (n === 1 ? " guest" : " guests") : "No one was seated") + (removeTables ? " and removed the tables." : ". Your tables are still there."));
 }
 // Auto-seat: each table keeps to one side (the bride's, the groom's, or both) and one group (family, church, work…),
-// and people with the same family name sit together. A group too small for a table of its own shares with the
+// and inside a group, one circle (high school friends, college friends…); people with the same family name sit together. A group too small for a table of its own shares with the
 // closest group from the same side; the bride's and the groom's sides never share a table. As you face the stage,
 // the bride's side fills the tables on the left and the groom's side the right, with sponsors, the entourage and
 // family nearest the front. Anyone already seated stays put; new guests join a table of their own side and group first.
@@ -4537,20 +4548,22 @@ function autoSeat(){
   if (!m.unseated.length){ toast("Everyone is already seated."); return; }
   const tabs = m.list.map(t => {
     const live = t.guests.filter(g => g.rsvp !== "no");
-    return {name:t.name, free:cap - t.used, used:t.used, sides:new Set(live.map(g => g.side)), groups:new Set(live.map(g => g.group)), pos:tPos(t.name)};
+    return {name:t.name, free:cap - t.used, used:t.used, sides:new Set(live.map(g => g.side)), groups:new Set(live.map(g => g.group)), circles:new Set(live.map(g => String(g.circle || "").trim().toLowerCase())), pos:tPos(t.name)};
   });
   const put = {};   // guest id -> table name
   // 1. sort everyone into side + group, families together, and fill tables within each group
   const buckets = new Map();
-  for (const g of m.unseated.slice().sort((a, b) => seatSide(a.side) - seatSide(b.side) || seatGrp(a.group) - seatGrp(b.group) || G_COLL.compare(familyName(a.name), familyName(b.name)) || G_COLL.compare(a.name, b.name))){
-    const k = g.side + "|" + g.group; if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(g);
+  const circ = g => String(g.circle || "").trim().toLowerCase();
+  for (const g of m.unseated.slice().sort((a, b) => seatSide(a.side) - seatSide(b.side) || seatGrp(a.group) - seatGrp(b.group) || G_COLL.compare(circ(a), circ(b)) || G_COLL.compare(familyName(a.name), familyName(b.name)) || G_COLL.compare(a.name, b.name))){
+    const k = g.side + "|" + g.group + "|" + circ(g); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(g);
   }
   const chunks = [];
   for (const list of buckets.values()){
-    const side = list[0].side, group = list[0].group, mine = [];
+    const side = list[0].side, group = list[0].group, circle = circ(list[0]), mine = [];
     for (const g of list){
       const k = headCount(g);
-      const t = tabs.find(t => t.used && t.free >= k && t.sides.size === 1 && t.sides.has(side) && t.groups.has(group));
+      const fit = t => t.used && t.free >= k && t.sides.size === 1 && t.sides.has(side) && t.groups.has(group);
+      const t = tabs.find(t => fit(t) && t.circles.has(circle)) || (circle ? null : tabs.find(fit));
       if (t){ t.free -= k; put[g.id] = t.name; continue; }
       let c = mine.find(c => c.heads + k <= cap);
       if (!c){ c = {side, group, rank:seatGrp(group), parties:[], heads:0}; mine.push(c); chunks.push(c); }
@@ -4619,7 +4632,7 @@ function autoSeat(){
 }
 function tRow(g, m, cur){
   const row = el("div", "g-row t-row rs-" + g.rsvp), main = el("div", "g-main"), body = el("div", "g-body");
-  body.append(el("div", "g-name", (g.group === "VIP" ? "★ " : "") + g.name), el("div", "g-meta", [headCount(g) > 1 ? headCount(g) + " people" + (headCount(g) < g.party ? " (of " + g.party + " invited)" : "") : "1 person" + (g.party > 1 ? " (of " + g.party + " invited)" : ""), G_SIDE_LABEL[g.side], g.group, g.rsvp === "no" ? "Declined" : g.rsvp === "pending" ? "Awaiting reply" : ""].filter(Boolean).join(" · ")));
+  body.append(el("div", "g-name", (g.group === "VIP" ? "★ " : "") + g.name), el("div", "g-meta", [headCount(g) > 1 ? headCount(g) + " people" + (headCount(g) < g.party ? " (of " + g.party + " invited)" : "") : "1 person" + (g.party > 1 ? " (of " + g.party + " invited)" : ""), G_SIDE_LABEL[g.side], g.group + (g.circle ? " (" + g.circle + ")" : ""), g.rsvp === "no" ? "Declined" : g.rsvp === "pending" ? "Awaiting reply" : ""].filter(Boolean).join(" · ")));
   const sel = el("select", "t-sel"); sel.dataset.tg = g.id; sel.setAttribute("aria-label", "Seat " + g.name);
   const opt = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.append(o); };
   opt("", cur ? "Move to…" : "Choose a table");
@@ -4660,7 +4673,7 @@ function tSection(title, meta, pill, pillCls, guests, m, cur){
 }
 function renderSeating(){
   const m = seatModel(), q = ui.q.trim().toLowerCase();
-  const gs = g => [g.id, g.name, g.party, g.rsvp, g.side, g.group, g.seat, g.coming];
+  const gs = g => [g.id, g.name, g.party, g.rsvp, g.side, g.group, g.circle, g.seat, g.coming];
   const anySeated = guestList().some(g => g.table || g.seat);
   const sig = JSON.stringify([m.seats, m.list.map(t => [t.name, t.used, t.guests.map(gs)]), m.unseated.map(gs), tUi.confirm, tUi.clear, anySeated, q]);
   setVal($("t-seats"), String(m.seats));
@@ -4684,7 +4697,7 @@ function renderSeating(){
   const stat = (k, v, cls, sub) => { const d = el("div", "g-stat" + (cls ? " " + cls : "")); d.append(el("p", "k", k), el("p", "v", String(v))); if (sub) d.append(el("p", "sub", sub)); stats.append(d); };
   stat("Seated", seated, "yes", "people"); stat("Not seated yet", left, "", "people"); stat("Tables", m.list.length, "", m.seats + " seats each"); stat("Free seats", free, "", "across all tables");
   if (over) stat("Over capacity", over, "no", over === 1 ? "table" : "tables");
-  const match = g => !q || (g.name + " " + g.group + " " + g.table).toLowerCase().includes(q);
+  const match = g => !q || (g.name + " " + g.group + " " + g.circle + " " + g.table).toLowerCase().includes(q);
   const out = [];
   const un = m.unseated.filter(match);
   if (un.length) out.push(tSection("Not seated yet", "Choose a table for each one", un.reduce((a, g) => a + headCount(g), 0) + " people", "warn", un, m, null));
