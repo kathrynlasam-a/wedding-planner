@@ -202,6 +202,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .fp-it:focus-visible{outline:2px solid var(--accent,#8FA98C);outline-offset:2px}
 .fp-table{width:54px;height:54px;border-radius:50%;background:var(--surface,#fff);border:2px solid var(--accent,#8FA98C)}
 .fp-table.over{border-color:#c0392b}
+.fp-table.rect{height:34px;border-radius:8px}
 .fp-table .fp-l{font-weight:600}.fp-table .fp-s{opacity:.7;font-size:10px}
 .fp-mark{padding:6px 10px;border-radius:8px;background:var(--surface,#fff);border:1px solid var(--line);white-space:nowrap}
 .fp-x{position:absolute;top:-8px;right:-8px;width:18px;height:18px;border-radius:50%;border:1px solid var(--line);background:var(--surface,#fff);color:inherit;font-size:12px;line-height:1;padding:0;cursor:pointer}
@@ -4769,7 +4770,7 @@ $("t-add").addEventListener("submit", e => {
   addTableName(name); $("t-name").value = "";
   if (vipTable(name) && !xState["fp_t_" + tKey(name)]){
     const ct = Object.values(xState).find(v => v && v.kind === "floor" && (FP_ALIAS[v.label] || v.label) === "Couple's table") || {x:50, y:17};
-    xState["fp_t_" + tKey(name)] = {kind:"floor", order:0, x:Math.max(8, ct.x - 18), y:ct.y}; xSave();
+    xState["fp_t_" + tKey(name)] = {kind:"floor", order:0, x:Math.max(10, ct.x - 21), y:ct.y}; xSave();
     toast("Added " + tLabel(name) + " beside the couple’s table. Tag guests with the circle VIP and auto-seat puts them here.");
   } else toast("Added " + tLabel(name) + ".");
   renderAll();
@@ -4942,11 +4943,17 @@ function fpSection(){
   m.list.forEach((t, i) => {
     const c = i % cols, r = Math.floor(i / cols), rows = Math.ceil(n / cols);
     const [x, y] = n <= FP_SLOTS.length ? FP_SLOTS[i] : [12 + (c + 0.5) * (76 / cols), 22 + (r + 0.5) * (66 / rows)];
-    const it = place("fp_t_" + t.key, tLabel(t.name), t.used + "/" + m.seats, "fp-table" + (t.used > m.seats ? " over" : ""), x, y, false);
+    // a VIP or presidential table is long, like the couple's table: everyone sits on one side, facing the guests
+    const rect = vipTable(t.name);
+    const it = place("fp_t_" + t.key, tLabel(t.name), t.used + "/" + m.seats, "fp-table" + (rect ? " rect" : "") + (t.used > m.seats ? " over" : ""), x, y, false);
     const k = Math.min(m.seats, 16);
-    // chairs filled where someone sits: seat 1 at the top, going clockwise
+    // chairs filled where someone sits: seat 1 at the top, going clockwise (on a long table, from the left)
     const occ = new Set(); for (const g of t.guests) if (g.rsvp !== "no" && g.seat) for (let q = g.seat; q < g.seat + headCount(g); q++) occ.add(q);
-    for (let c2 = 0; c2 < k; c2++){ const a = c2 / k * Math.PI * 2 - Math.PI / 2, ch = document.createElement("span"); ch.className = "fp-chair" + (occ.has(c2 + 1) ? " on" : "");
+    if (rect){
+      it.style.width = Math.max(84, k * 14 + 8) + "px";
+      for (let c2 = 0; c2 < k; c2++){ const ch = document.createElement("span"); ch.className = "fp-chair" + (occ.has(c2 + 1) ? " on" : "");
+        ch.style.left = "calc(50% + " + ((c2 - (k - 1) / 2) * 14).toFixed(1) + "px - 5.5px)"; ch.style.top = "calc(50% - 26.5px)"; it.append(ch); }
+    } else for (let c2 = 0; c2 < k; c2++){ const a = c2 / k * Math.PI * 2 - Math.PI / 2, ch = document.createElement("span"); ch.className = "fp-chair" + (occ.has(c2 + 1) ? " on" : "");
       ch.style.left = "calc(50% + " + (Math.cos(a) * 36).toFixed(1) + "px - 5.5px)"; ch.style.top = "calc(50% + " + (Math.sin(a) * 36).toFixed(1) + "px - 5.5px)"; it.append(ch); }
   });
   // start a new floor plan with the usual spots, once
