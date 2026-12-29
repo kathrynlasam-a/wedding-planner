@@ -841,7 +841,8 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
   async function open(p, fromGate){
     const btn = $("gate-btn"), err = $("gate-err");
     const saved = fromGate ? null : readCache();
-    if (saved){ show(saved.invite); if (saved.guest) welcome(saved.guest); }
+    // the saved copy shows at once; if anything in it fails to draw, the fresh copy below still loads
+    if (saved){ try { show(saved.invite); if (saved.guest) welcome(saved.guest); } catch (e) { console.warn("saved copy", e); } }
     err.textContent = ""; btn.disabled = true; btn.textContent = "Opening…";
     try {
       const j = await call({action:"invite", passphrase:p});
@@ -883,7 +884,8 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
   document.addEventListener("visibilitychange", comeBack);
   window.addEventListener("focus", comeBack);
   window.addEventListener("pageshow", e => { if (e.persisted) comeBack(); });
-  if (code || pass) open(pass, false);
+  // open once the whole script has run (the RSVP part below must be set up first), before the page first paints
+  if (code || pass) queueMicrotask(() => open(pass, false));
   // wake the sheet's script while the guest types the passphrase, so opening is quicker
   else if (API){ try { fetch(API, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({action:"ping"})}).catch(() => {}); } catch (e) {} }
   // and fetch the first screen's pictures in the meantime
