@@ -3863,7 +3863,7 @@ function roleDetails(r){
     c.append(nm, sd, gp, ci, x); mem.append(c);
   }
   if (!r.members.length && !r.legacy.length) mem.append(el("span", "help", "Nobody picked yet."));
-  else if (r.members.length) d.append(el("p", "help", "Choose each person’s side and the group they sit with (family, church, friends…), and a circle if you like (high school, college…). Auto-seat puts them at that group’s table."));
+  else if (r.members.length) d.append(el("p", "help", "Choose each person’s side and group, and their circle (high school, college…). Auto-seat seats them with their circle first, so the entourage doesn’t all sit together. Anyone left without a circle sits with their group."));
   d.append(mem);
   if (r.legacy.length){
     const p = el("div", "g-sync");
@@ -4530,8 +4530,9 @@ function clearSeating(removeTables){
   const n = seated.length;
   toast((n ? "Cleared the seats of " + n + (n === 1 ? " guest" : " guests") : "No one was seated") + (removeTables ? " and removed the tables." : ". Your tables are still there."));
 }
-// Auto-seat: each table keeps to one side (the bride's, the groom's, or both) and one group (family, church, work…),
-// and inside a group, one circle (high school friends, college friends…); people with the same family name sit together. A group too small for a table of its own shares with the
+// Auto-seat: each table keeps to one side (the bride's, the groom's, or both) and one circle (high school friends,
+// college friends…) or, for people without a circle, one group (family, church, work…); a circle comes before the
+// group, so the entourage sits with their own circles. People with the same family name sit together. A group too small for a table of its own shares with the
 // closest group from the same side; the bride's and the groom's sides never share a table. As you face the stage,
 // the bride's side fills the tables on the left and the groom's side the right, with sponsors, the entourage and
 // family nearest the front. Anyone already seated stays put; new guests join a table of their own side and group first.
@@ -4551,19 +4552,29 @@ function autoSeat(){
     return {name:t.name, free:cap - t.used, used:t.used, sides:new Set(live.map(g => g.side)), groups:new Set(live.map(g => g.group)), circles:new Set(live.map(g => String(g.circle || "").trim().toLowerCase())), pos:tPos(t.name)};
   });
   const put = {};   // guest id -> table name
-  // 1. sort everyone into side + group, families together, and fill tables within each group
+  // 1. sort everyone by side, then by circle (high school, college…) when they have one, otherwise by group; a circle
+  // comes first, so a bridesmaid tagged "College" sits with the college friends, not at an entourage table.
+  // Families stay together inside each, and tables fill within each circle or group.
   const buckets = new Map();
   const circ = g => String(g.circle || "").trim().toLowerCase();
-  for (const g of m.unseated.slice().sort((a, b) => seatSide(a.side) - seatSide(b.side) || seatGrp(a.group) - seatGrp(b.group) || G_COLL.compare(circ(a), circ(b)) || G_COLL.compare(familyName(a.name), familyName(b.name)) || G_COLL.compare(a.name, b.name))){
-    const k = g.side + "|" + g.group + "|" + circ(g); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(g);
+  const bkey = g => g.side + (circ(g) ? "|c|" + circ(g) : "|g|" + g.group);
+  for (const g of m.unseated.slice().sort((a, b) => seatSide(a.side) - seatSide(b.side) || G_COLL.compare(bkey(a), bkey(b)) || G_COLL.compare(familyName(a.name), familyName(b.name)) || G_COLL.compare(a.name, b.name))){
+    const k = bkey(g); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(g);
   }
+  // a circle's place in the room follows the group most of its people belong to (the entourage and sponsors
+  // count only when that's all it has), so a circle of friends with one bridesmaid sits where friends sit
+  const mainGroup = list => {
+    const tally = {}; for (const g of list) tally[g.group] = (tally[g.group] || 0) + headCount(g);
+    const role = x => x === "Entourage" || x === "Sponsors";
+    return Object.keys(tally).sort((a, b) => (role(a) - role(b)) || (tally[b] - tally[a]) || (seatGrp(a) - seatGrp(b)))[0];
+  };
   const chunks = [];
   for (const list of buckets.values()){
-    const side = list[0].side, group = list[0].group, circle = circ(list[0]), mine = [];
+    const side = list[0].side, circle = circ(list[0]), group = circle ? mainGroup(list) : list[0].group, mine = [];
     for (const g of list){
       const k = headCount(g);
-      const fit = t => t.used && t.free >= k && t.sides.size === 1 && t.sides.has(side) && t.groups.has(group);
-      const t = tabs.find(t => fit(t) && t.circles.has(circle)) || (circle ? null : tabs.find(fit));
+      const roomy = t => t.used && t.free >= k && t.sides.size === 1 && t.sides.has(side);
+      const t = circle ? tabs.find(t => roomy(t) && t.circles.has(circle)) : tabs.find(t => roomy(t) && t.groups.has(group) && t.circles.has(""));
       if (t){ t.free -= k; put[g.id] = t.name; continue; }
       let c = mine.find(c => c.heads + k <= cap);
       if (!c){ c = {side, group, rank:seatGrp(group), parties:[], heads:0}; mine.push(c); chunks.push(c); }
