@@ -4543,6 +4543,8 @@ function familyName(n){
   const w = String(n || "").toLowerCase().replace(/[.,()]/g, " ").split(/\s+/).filter(x => x && !/^(jr|sr|ii|iii|iv|v)$/.test(x));
   return w[w.length - 1] || "";
 }
+// a table named VIP (or presidential) is kept for guests tagged VIP
+const vipTable = name => /\b(vip|presidential)\b/i.test(String(name));
 function tPos(name){ const v = xState["fp_t_" + tKey(name)]; return v && isFinite(v.x) && isFinite(v.y) ? {x:+v.x, y:+v.y} : {x:50, y:100}; }
 function autoSeat(){
   const m = seatModel(), cap = m.seats;
@@ -4557,7 +4559,9 @@ function autoSeat(){
   // Families stay together inside each, and tables fill within each circle or group.
   const buckets = new Map();
   const circ = g => String(g.circle || "").trim().toLowerCase();
-  const bkey = g => g.side + (circ(g) ? "|c|" + circ(g) : "|g|" + g.group);
+  // VIP guests (circle "VIP", or group VIP without a circle) share one table whatever their side, like both sets of parents
+  const isVip = g => circ(g) === "vip" || (!circ(g) && g.group === "VIP");
+  const bkey = g => isVip(g) ? "Any|vip" : g.side + (circ(g) ? "|c|" + circ(g) : "|g|" + g.group);
   for (const g of m.unseated.slice().sort((a, b) => seatSide(a.side) - seatSide(b.side) || G_COLL.compare(bkey(a), bkey(b)) || G_COLL.compare(familyName(a.name), familyName(b.name)) || G_COLL.compare(a.name, b.name))){
     const k = bkey(g); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(g);
   }
@@ -4576,11 +4580,11 @@ function autoSeat(){
   const heads = l => l.reduce((n, g) => n + headCount(g), 0);
   const chunks = [];
   for (const list of buckets.values()){
-    const side = list[0].side, circle = circ(list[0]), group = circle ? mainGroup(list, circle) : list[0].group, mine = [], rest = [];
+    const vipB = isVip(list[0]), side = vipB ? "Both" : list[0].side, circle = vipB ? "vip" : circ(list[0]), group = vipB ? "VIP" : circle ? mainGroup(list, circle) : list[0].group, mine = [], rest = [];
     // anyone joining a table that already seats their circle (or group) goes there first
     for (const g of list){
       const k = headCount(g);
-      const roomy = t => t.used && t.free >= k && t.sides.size === 1 && t.sides.has(side);
+      const roomy = t => t.used && t.free >= k && (vipB || (t.sides.size === 1 && t.sides.has(side)));
       const t = circle ? tabs.find(t => roomy(t) && t.circles.has(circle)) : tabs.find(t => roomy(t) && t.groups.has(group) && t.circles.has(""));
       if (t){ t.free -= k; put[g.id] = t.name; } else rest.push(g);
     }
@@ -4588,7 +4592,7 @@ function autoSeat(){
     // so a circle bigger than one table splits between families, not through one
     const fams = new Map();
     for (const g of rest){ const f = familyName(g.name); if (!fams.has(f)) fams.set(f, []); fams.get(f).push(g); }
-    const fresh = () => { const c = {side, group, circle, rank:seatGrp(group), parties:[], heads:0}; mine.push(c); chunks.push(c); return c; };
+    const fresh = () => { const c = {side, group, circle, vip:vipB, rank:vipB ? -1 : seatGrp(group), parties:[], heads:0}; mine.push(c); chunks.push(c); return c; };
     for (const fam of [...fams.values()].sort((a, b) => heads(b) - heads(a))){
       const h = heads(fam);
       if (h <= cap){
@@ -4610,10 +4614,10 @@ function autoSeat(){
   const join = (maxD, half) => {
     const small = c => half ? c.heads * 2 <= cap : c.heads * 2 < cap;
     for (const c of chunks.filter(small).sort((a, b) => a.heads - b.heads)){
-      if (c.merged || !small(c)) continue;
+      if (c.merged || c.vip || !small(c)) continue;
       let best = null, bd = Infinity;
       for (const d of chunks){
-        if (d === c || d.merged || d.heads + c.heads > cap) continue;
+        if (d === c || d.merged || d.vip || d.heads + c.heads > cap) continue;
         const x = dist(c, d.side, d.group) - (kin(c, d) ? 0.25 : 0);
         if (x < bd || (x === bd && x < Infinity && d.heads > best.heads)){ best = d; bd = x; }
       }
@@ -4635,8 +4639,11 @@ function autoSeat(){
   // 3. tables: each side takes its own half of the room, front to back, the most important groups first
   const order = chunks.filter(c => !c.merged).sort((a, b) => a.rank - b.rank || seatSide(a.side) - seatSide(b.side));
   const half = (side, p) => side === "Bride" ? p.x < 50 : side === "Groom" ? p.x > 50 : false;
-  const empty = tabs.filter(t => !t.used).sort((a, b) => a.pos.y - b.pos.y || Math.abs(a.pos.x - 50) - Math.abs(b.pos.x - 50) || T_COLL.compare(a.name, b.name));
+  const empty = tabs.filter(t => !t.used && !vipTable(t.name)).sort((a, b) => a.pos.y - b.pos.y || Math.abs(a.pos.x - 50) - Math.abs(b.pos.x - 50) || T_COLL.compare(a.name, b.name));
+  const vipFree = tabs.filter(t => !t.used && vipTable(t.name));
+  for (const c of order) if (c.vip && vipFree.length) c.table = vipFree.shift().name;
   for (const c of order){
+    if (c.table) continue;
     let side = c.side;
     if (side === "Both"){   // both sides: whichever half has more room to spare
       const spare = s => empty.filter(t => half(s, t.pos)).length - order.filter(d => !d.table && d.side === s).length;
@@ -4759,7 +4766,13 @@ $("t-add").addEventListener("submit", e => {
   const m = seatModel(); let name = $("t-name").value.trim().slice(0, 40);
   if (!name) name = nextTableName(m.list.map(t => t.name));
   else if (m.list.some(t => t.key === tKey(name))){ toast("That table already exists."); return; }
-  addTableName(name); $("t-name").value = ""; toast("Added " + tLabel(name) + "."); renderAll();
+  addTableName(name); $("t-name").value = "";
+  if (vipTable(name) && !xState["fp_t_" + tKey(name)]){
+    const ct = Object.values(xState).find(v => v && v.kind === "floor" && (FP_ALIAS[v.label] || v.label) === "Couple's table") || {x:50, y:17};
+    xState["fp_t_" + tKey(name)] = {kind:"floor", order:0, x:Math.max(8, ct.x - 18), y:ct.y}; xSave();
+    toast("Added " + tLabel(name) + " beside the couple’s table. Tag guests with the circle VIP and auto-seat puts them here.");
+  } else toast("Added " + tLabel(name) + ".");
+  renderAll();
 });
 $("t-seats").addEventListener("input", e => {
   const n = parseInt(e.target.value, 10); if (!(n >= 1 && n <= 30)) return;
