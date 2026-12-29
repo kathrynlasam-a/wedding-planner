@@ -160,6 +160,10 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
 .faq summary::after{content:"+";position:absolute;right:0;top:12px;font-size:22px;font-weight:400;color:var(--gold)}
 .faq details[open] summary::after{content:"\2212"}
 .faq details p{margin:0 0 16px;color:var(--ink-2);white-space:pre-line}
+.gift-qr{margin:0 0 18px;text-align:center}
+.gift-qr img{display:block;margin:0 auto;width:min(220px,72%);height:auto;border-radius:12px;background:#fff;padding:10px;border:1px solid var(--line);cursor:zoom-in}
+.gift-qr .qr-label{margin:10px 0 2px;font-weight:600;color:var(--ink)}
+.gift-qr .qr-hint{margin:2px auto 0;max-width:34ch;font-size:13px;line-height:1.45;color:var(--ink-2)}
 
 .welcome{padding-top:8px}
 .welcome-text{margin:0 auto;max-width:560px;text-align:center;font-family:var(--display);font-weight:500;font-size:clamp(22px,5.8vw,26px);line-height:1.6;white-space:pre-line}
@@ -787,6 +791,18 @@ footer .hashtag{background:color-mix(in srgb,var(--on-forest) 14%,transparent);c
     $("gifts-text").textContent = inv.gifts || ""; $("gifts").hidden = !inv.gifts;
     const fq = $("faq-list"); fq.replaceChildren();
     for (const [q, a] of list(inv, "faq")){ if (!q) continue; const d = el("details", "fade"), s = el("summary", null, q); d.append(s, el("p", null, a || "")); fq.append(d); }
+    // a payment QR for gifts (giftQr row): under the gifts question, or in the gifts section if there's no such question
+    const qr = imgUrl(inv.giftQr);
+    if (qr){
+      const box = el("div", "gift-qr"), im = el("img");
+      im.src = qr; im.alt = "QR code for gifts" + (inv.giftQrLabel ? ": " + inv.giftQrLabel : ""); im.loading = "lazy";
+      const n = shots.push({src:qr, cap:inv.giftQrLabel || "QR code for gifts"}) - 1; im.onclick = () => openLb(n);
+      box.append(im);
+      if (inv.giftQrLabel) box.append(el("p", "qr-label", inv.giftQrLabel));
+      box.append(el("p", "qr-hint", "Tap it to open it larger, then press and hold to save it. You can upload the saved image in your e‑wallet or banking app."));
+      const giftQ = [...fq.querySelectorAll("details")].find(d => /gift|bless/i.test(d.querySelector("summary").textContent));
+      if (giftQ) giftQ.append(box); else { $("gifts").append(box); $("gifts").hidden = false; }
+    }
     $("contact").textContent = inv.contact ? "Still have questions? " + inv.contact : ""; $("contact").hidden = !inv.contact;
     $("faq").hidden = !fq.children.length && !inv.contact;
     $("note").textContent = inv.note || ""; $("note-sec").hidden = !inv.note;
