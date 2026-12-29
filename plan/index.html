@@ -4489,7 +4489,7 @@ $("export-panel").addEventListener("click", e => {
 
 /* ---------- seat plan ---------- */
 const T_COLL = new Intl.Collator("en", {numeric:true, sensitivity:"base"});
-const tUi = {confirm:"", clear:false};
+const tUi = {confirm:"", clear:false, auto:false};
 let tSig = "";
 const tKey = s => String(s).trim().toLowerCase();
 function tLabel(name){ return /^\d+$/.test(name) ? "Table " + name : name; }
@@ -4659,7 +4659,7 @@ function autoSeat(){
   for (const c of order) for (const g of c.parties) put[g.id] = c.table;
   let n = 0;
   for (const g of m.unseated) if (put[g.id]){ writeGuest(g.id, {table:put[g.id]}); n++; }
-  toast("Seated " + n + (n === 1 ? " party" : " parties") + " by side and group" + (made ? " and added " + made + (made === 1 ? " table" : " tables") : "") + ". The bride’s side is on the left as you face the stage, the groom’s on the right.");
+  toast("Seated " + n + (n === 1 ? " party" : " parties") + " by side, circle and group" + (made ? " and added " + made + (made === 1 ? " table" : " tables") : "") + ". The bride’s side is on the left as you face the stage, the groom’s on the right.");
 }
 function tRow(g, m, cur){
   const row = el("div", "g-row t-row rs-" + g.rsvp), main = el("div", "g-main"), body = el("div", "g-body");
@@ -4706,7 +4706,7 @@ function renderSeating(){
   const m = seatModel(), q = ui.q.trim().toLowerCase();
   const gs = g => [g.id, g.name, g.party, g.rsvp, g.side, g.group, g.circle, g.seat, g.coming];
   const anySeated = guestList().some(g => g.table || g.seat);
-  const sig = JSON.stringify([m.seats, m.list.map(t => [t.name, t.used, t.guests.map(gs)]), m.unseated.map(gs), tUi.confirm, tUi.clear, anySeated, q]);
+  const sig = JSON.stringify([m.seats, m.list.map(t => [t.name, t.used, t.guests.map(gs)]), m.unseated.map(gs), tUi.confirm, tUi.clear, tUi.auto, anySeated, q]);
   setVal($("t-seats"), String(m.seats));
   if (sig === tSig) return;
   tSig = sig;
@@ -4720,7 +4720,15 @@ function renderSeating(){
       ...(m.list.length ? [linkBtn(n ? "Clear and remove the tables" : "Remove all tables", "danger", () => clearSeating(true)), document.createTextNode(" · ")] : []),
       linkBtn("Keep", "", () => { tUi.clear = false; renderAll(); }));
     cb.hidden = false;
-  } else { tUi.clear = false; cb.hidden = true; }
+  } else if (tUi.auto && anySeated){
+    // auto-seat when some guests already have seats: start over for everyone, or only seat the people still without a table
+    const n = m.list.reduce((a, t) => a + t.guests.filter(g => g.rsvp !== "no").length, 0);
+    cb.append(document.createTextNode(n + (n === 1 ? " guest already has" : " guests already have") + " a table. Rearrange everyone by side, circle and group, or only seat the people without a table? "),
+      linkBtn("Rearrange everyone", "", () => { tUi.auto = false; reseatAll(); }), document.createTextNode(" · "),
+      ...(m.unseated.length ? [linkBtn("Only seat the rest", "", () => { tUi.auto = false; renderAll(); autoSeat(); }), document.createTextNode(" · ")] : []),
+      linkBtn("Keep", "", () => { tUi.auto = false; renderAll(); }));
+    cb.hidden = false;
+  } else { tUi.clear = false; tUi.auto = false; cb.hidden = true; }
   const seated = m.list.reduce((a, t) => a + t.used, 0), left = m.unseated.reduce((a, g) => a + headCount(g), 0);
   const free = m.list.reduce((a, t) => a + Math.max(0, m.seats - t.used), 0), over = m.list.filter(t => t.used > m.seats).length;
   $("t-meta").textContent = m.list.length ? m.list.length + (m.list.length === 1 ? " table" : " tables") + ", " + m.seats + " seats each" : "Add your first table, or tap Seat everyone left to start.";
@@ -4755,8 +4763,13 @@ $("t-seats").addEventListener("input", e => {
   settings.seats = n; sDirty.add("seats"); queueSettings(700); renderAll();
 });
 $("t-seats").addEventListener("blur", () => renderAll());
-$("t-auto").addEventListener("click", autoSeat);
-$("t-clear").addEventListener("click", () => { tUi.clear = true; renderAll(); });
+$("t-auto").addEventListener("click", () => { if (guestList().some(g => g.table)){ tUi.clear = false; tUi.auto = true; renderAll(); } else autoSeat(); });
+$("t-clear").addEventListener("click", () => { tUi.auto = false; tUi.clear = true; renderAll(); });
+// start the seating over: everyone's table and seat are cleared (the tables stay), then auto-seat places everyone again
+function reseatAll(){
+  for (const g of guestList()) if (g.table || g.seat) writeGuest(g.id, {table:"", seat:0});
+  autoSeat();
+}
 $("t-list").addEventListener("change", e => {
   const s = e.target.closest("select[data-tg]"); if (!s || !s.value) return;
   const id = s.dataset.tg, v = s.value;
