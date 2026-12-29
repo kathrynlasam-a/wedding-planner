@@ -3816,13 +3816,18 @@ function findOrCreateGuest(name, group){
   writeGuest(id, {name:name.trim().slice(0, 120), side:"Both", group, rsvp:"pending", party:namedCount(name, 20), table:"", meal:"", notes:"", sent:false, created:Date.now()});
   return {id, created:true};
 }
+// principal sponsors sit at the VIP table: anyone added to that role without a circle yet gets the VIP circle
+function sponsorVip(roleId, gid){
+  if (roleId !== "rl-principal") return;
+  const g = guestMap()[gid]; if (g && !g.circle) writeGuest(gid, {circle:"VIP"});
+}
 function addPerson(roleId, raw){
   const name = String(raw || "").trim();
   if (!name) return;
   const r = roleList().find(x => x.id === roleId); if (!r) return;
   const res = findOrCreateGuest(name, R_GUEST_GROUP[r.group] || "Other");
   if (r.gids.includes(res.id)){ toast("That person is already in this role."); return; }
-  writeRole(roleId, {gids:[...r.gids, res.id]});
+  writeRole(roleId, {gids:[...r.gids, res.id]}); sponsorVip(roleId, res.id);
   toast(res.created ? name + " was added to the guest list and this role." : name + " was added to this role.");
 }
 function migrateRole(r){
@@ -3980,7 +3985,7 @@ $("r-list").addEventListener("input", e => {
 });
 $("r-list").addEventListener("click", e => {
   const sg = e.target.closest("[data-rsug]");
-  if (sg){ const [rid, gid] = sg.dataset.rsug.split("|"); const r = roleList().find(x => x.id === rid), g = guestMap()[gid]; if (r && g && !r.gids.includes(gid)){ writeRole(rid, {gids:[...r.gids, gid]}); toast(g.name + " was added to this role."); } return; }
+  if (sg){ const [rid, gid] = sg.dataset.rsug.split("|"); const r = roleList().find(x => x.id === rid), g = guestMap()[gid]; if (r && g && !r.gids.includes(gid)){ writeRole(rid, {gids:[...r.gids, gid]}); sponsorVip(rid, gid); toast(g.name + " was added to this role."); } return; }
   const add = e.target.closest("[data-radd]");
   if (add){ const inp = document.getElementById("r-" + add.dataset.radd + "-pick"); if (inp){ const v = inp.value; inp.value = ""; addPerson(add.dataset.radd, v); } return; }
   const rem = e.target.closest("[data-rremove]");
