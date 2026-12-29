@@ -4566,6 +4566,9 @@ function autoSeat(){
   // friends with two bridesmaids sits where friends sit
   const ROLE = x => x === "Entourage" || x === "Sponsors";
   const mainGroup = (list, circle) => {
+    // a circle named exactly like a group ("VIP", "Church") takes that group's place in the room
+    const named = G_GROUPS.find(x => circle === x.toLowerCase() || circle === x.toLowerCase().replace(/s$/, ""));
+    if (named) return named;
     const tally = {}; for (const g of list) if (!ROLE(g.group)) tally[g.group] = (tally[g.group] || 0) + headCount(g);
     const best = Object.keys(tally).sort((a, b) => tally[b] - tally[a] || seatGrp(a) - seatGrp(b))[0];
     return best || G_GROUPS.find(x => !ROLE(x) && x !== "Other" && circle.includes(x.toLowerCase().replace(/s$/, ""))) || list[0].group;
