@@ -424,8 +424,17 @@ function seatLines(g, reply) {
   return out;
 }
 // The dress code in emails: just its first word or phrase ("Formal"), then the colors as small swatches.
+// Gmail can't overlap circles with CSS, so the email shows them as a picture drawn from exactly these colors
+// (art/swatches-email.png). If the Invite tab's colors change, the email falls back to plain dots until it's redrawn.
+const SWATCH_COLORS = 'pale sage #c5d3b9,sage #9fb496,fern #5e8c61,moss #566b3c,forest green #2f5740,deep forest #1e3a2b,champagne #e6cfa6,beige #d2bfa6,soft burgundy #9e4b5b,burgundy #751b2b,deep burgundy #4b1222';
+const SWATCH_IMG = SITE_URL + 'art/swatches-email.png?v=1';
 function dressHtml(inv) {
   const kind = String(inv.dressCode || '').split(/[:.\n]/)[0].trim();
+  const norm = String(inv.colors || '').split(',').map(x => x.trim().toLowerCase().replace(/\s+/g, ' ')).filter(Boolean).join(',');
+  if (norm && norm === SWATCH_COLORS) {
+    const names = String(inv.colors).split(',').map(x => x.replace(/#[0-9a-f]{6}/i, '').trim()).filter(Boolean).join(', ');
+    return (kind ? esc(kind) : '') + '<img src="' + SWATCH_IMG + '" width="308" height="38" alt="Our colors: ' + esc(names) + '" style="display:block;margin-top:10px;width:308px;max-width:100%;height:auto;border:0">';
+  }
   const dots = String(inv.colors || '').split(',').map(c => {
     const m = /^(.*?)\s*(#[0-9a-f]{6})\s*$/i.exec(c.trim());
     return m ? '<span title="' + esc(m[1]) + '" style="display:inline-block;width:13px;height:13px;border-radius:50%;background:' + m[2] + ';margin:0 2px 0 0"></span>' : '';
