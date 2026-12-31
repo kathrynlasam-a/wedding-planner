@@ -286,6 +286,14 @@ button,input,select,textarea{font:inherit;color:inherit}
 .chip.money{color:var(--ink)}
 .item-details{padding:0 14px 16px 50px;display:flex;flex-direction:column;gap:12px}
 .f-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.est-in{display:flex;gap:6px;min-width:0}
+.est-in input{flex:1 1 60px}
+.f .est-in select{flex:0 0 auto;width:auto;padding-inline:8px 4px}
+.f-grid .f:has(.est-in){grid-column:span 2}
+.bud-edit-grid .bud-exp-note{grid-column:1/-1}
+.bud-edit .bud-edit-grid .f:has(.est-in){grid-column:span 2}
+@media (max-width:520px){.bud-edit .bud-edit-grid{grid-template-columns:1fr}.bud-edit .bud-edit-grid .f:has(.est-in){grid-column:auto}}
+@media (max-width:360px){.f-grid .f:has(.est-in){grid-column:1/-1}}
 .item-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:13px;color:var(--ink-2)}
 .item.flash{animation:flash 1.6s ease-out}
 @keyframes flash{from{background:var(--accent-soft)}to{background:transparent}}
@@ -515,7 +523,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .bud-table tr.edit-row td{border-top:0;background:var(--accent-soft);padding-top:2px;padding-bottom:14px}
 .bud-edit{display:flex;flex-direction:column;gap:10px;max-width:640px}
 .bud-edit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
-.bud-edit .f input,.bud-edit .f textarea{background:var(--surface)}
+.bud-edit .f input,.bud-edit .f textarea,.bud-edit .f select{background:var(--surface)}
 .bud-edit-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;font-size:13px}
 .chk{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink)}
 .chk input{width:16px;height:16px;accent-color:var(--accent)}
@@ -735,12 +743,13 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
       <button type="button" data-v="lo" aria-pressed="true">Simple</button>
       <button type="button" data-v="mid" aria-pressed="false">Mid-range</button>
       <button type="button" data-v="hi" aria-pressed="false">Premium</button>
+      <button type="button" data-v="trim" aria-pressed="false">Trimmed</button>
     </div>
     <div class="seg" id="area" role="group" aria-label="Wedding location">
       <button type="button" data-v="mm" aria-pressed="true">Metro Manila</button>
       <button type="button" data-v="prov" aria-pressed="false">Province</button>
     </div>
-    <span class="help">Suggested costs use 2026 Metro Manila price guides and scale with your guest count. Province lowers them about 30%, since provincial weddings often cost 20–40% less. Type your own quotes on any item to replace them.</span>
+    <span class="help">Suggested costs use 2026 Metro Manila price guides and scale with your guest count. Province lowers them about 30%, since provincial weddings often cost 20–40% less. Type your own quotes on any item to replace them. Trimmed is your leaner plan: Simple prices, plus any trimmed amounts you set on a line. Lines you haven’t trimmed keep your full-plan amount.</span>
   </div>
 
   <div class="toolbar">
@@ -1451,7 +1460,9 @@ function heartBurst(anchor){
   setTimeout(() => b.remove(), 1300);
 }
 const TIERS = ["lo", "mid", "hi"];
-const TIER_LABEL = {lo:"simple", mid:"mid-range", hi:"premium"};
+const TIER_LABEL = {lo:"simple", mid:"mid-range", hi:"premium", trim:"simple"};
+const PLAN_TIERS = [...TIERS, "trim"];
+const isTrim = () => settings.tier === "trim";
 const guideText = id => { const g = GUIDE[id]; return g ? Object.values(g).flat().join(" ") : ""; };
 
 const WHO = ["", "Bride", "Groom", "Both of us", "Family", "Coordinator", "Sponsors"];
@@ -1496,6 +1507,7 @@ function clean(s){
   return {
     done: s.done === true, hidden: s.hidden === true, custom: s.custom === true,
     notes: str(s.notes, 4000), est: num(s.est), actual: num(s.actual),
+    unit: s.unit === "guest" ? "guest" : "", trim: num(s.trim), trimUnit: s.trimUnit === "guest" ? "guest" : "",
     due: parseDate(s.due) ? s.due : "",
     who: WHO.includes(s.who) ? s.who : "",
     title: str(s.title, 200),
@@ -1505,11 +1517,26 @@ function clean(s){
   };
 }
 function cur(id){ return {...(state[id] || {}), ...(overlay[id] || {})}; }
+// Estimates can be a total or an amount per guest, and the Trimmed plan can have its own amount.
+// est is the total the budget uses in the current plan; inVal/inUnit are what the estimate box shows.
+const guestCount = () => settings.guests || 50;
+const trimUnitOf = c => (c.trim != null || c.trimUnit) ? c.trimUnit : c.unit;
+function costFields(c){
+  const g = guestCount();
+  const tot = (v, u) => v == null ? null : u === "guest" ? Math.round(v * g) : v;
+  const full = tot(c.est, c.unit), trim = tot(c.trim, c.trimUnit), t = isTrim();
+  const useTrim = t && trim != null;
+  return {
+    est: useTrim ? trim : full, estFull: full, estTrim: trim, trimSet: c.trim != null,
+    inVal: t ? c.trim : c.est, inUnit: t ? trimUnitOf(c) : c.unit,
+    perEff: useTrim ? (c.trimUnit === "guest" ? c.trim : null) : (c.unit === "guest" ? c.est : null),
+  };
+}
 function merged(){
   const out = [];
   for (const t of TEMPLATE){
     const c = clean(cur(t.id));
-    out.push({...t, custom:false, done:c.done, hidden:c.hidden, notes:c.notes, est:c.est, actual:c.actual, due:c.due, who:c.who});
+    out.push({...t, custom:false, done:c.done, hidden:c.hidden, notes:c.notes, actual:c.actual, due:c.due, who:c.who, ...costFields(c)});
   }
   const ids = new Set([...Object.keys(state), ...Object.keys(overlay)]);
   for (const id of ids){
@@ -1518,7 +1545,7 @@ function merged(){
     if (raw.custom !== true) continue;
     const c = clean(raw);
     out.push({id, cat:c.cat, phase:c.phase, title:c.title || "Untitled item", hint:"", order:1e6 + c.created,
-      custom:true, done:c.done, hidden:c.hidden, notes:c.notes, est:c.est, actual:c.actual, due:c.due, who:c.who});
+      custom:true, done:c.done, hidden:c.hidden, notes:c.notes, actual:c.actual, due:c.due, who:c.who, ...costFields(c)});
   }
   return out;
 }
@@ -1565,16 +1592,28 @@ function wedInfo(){
 function unitCount(c){ const g = settings.guests || 50; return c.unit === "guest" ? g : c.unit === "invite" ? Math.ceil(g / 2) : 1; }
 const sizeFactor = () => Math.min(2, Math.max(0.6, (settings.guests || 50) / 100));
 const areaApplies = (it, c) => settings.area === "prov" && it.cat !== "docs" && !c.sep;
-function suggested(it){
+function suggested(it, tier){
   const c = !it.custom && COST[it.id];
   if (!c || !c.v) return 0;
-  let v = c.v[TIERS.indexOf(settings.tier)] * unitCount(c);
+  tier = tier || settings.tier;
+  let v = c.v[tier === "trim" ? 0 : TIERS.indexOf(tier)] * unitCount(c);
   let adjusted = false;
   if (c.scale && sizeFactor() !== 1){ v *= sizeFactor(); adjusted = true; }
   if (areaApplies(it, c)){ v *= 0.7; adjusted = true; }
   return adjusted ? Math.round(v / 100) * 100 : v;
 }
 const estimateOf = it => it.est != null ? it.est : suggested(it);
+// Total for the full plan (at the chosen prices, or Simple when Trimmed is on) or for the Trimmed plan.
+function planTotal(trim){
+  let t = 0;
+  for (const i of merged()){
+    if (i.hidden || (COST[i.id] && COST[i.id].incl) || isSep(i)) continue;
+    const full = i.estFull != null ? i.estFull : suggested(i, isTrim() || trim ? "lo" : settings.tier);
+    t += trim && i.estTrim != null ? i.estTrim : full;
+  }
+  return t;
+}
+const anyTrim = () => merged().some(i => i.trimSet && !i.hidden);
 const isSep = it => !it.custom && COST[it.id] && COST[it.id].sep;
 const isBehind = (it, wi) => !!wi && !it.done && !it.hidden && it.phase !== "after" && PH[it.phase].i < wi.cur;
 function phaseWhen(p, wi){
@@ -1670,6 +1709,7 @@ function renderSummary(items, wi){
   be.classList.toggle("over", !!B && planned > B);
   bb.classList.toggle("over", !!B && spent > B);
   const sub = $("s-budget-sub"); sub.replaceChildren();
+  if (isTrim()) sub.append(document.createTextNode("Trimmed plan · "));
   sub.append(document.createTextNode(peso(spent) + " spent so far · "));
   if (!B) sub.append(document.createTextNode("Set your budget below to compare."));
   else if (planned > B){ const w = document.createElement("span"); w.className = "warn-text"; w.textContent = "Estimate is " + peso(planned - B) + " over budget"; sub.append(w); }
@@ -1829,7 +1869,7 @@ function getRow(it){
     '<div class="item-details" id="det-' + sid + '" hidden>' +
       '<label class="f"><span>Notes</span><textarea id="notes-' + sid + '" data-f="notes" rows="2" maxlength="4000" placeholder="Contacts, quotes, reminders"></textarea></label>' +
       '<div class="f-grid">' +
-        '<label class="f"><span>Estimated cost (₱)</span><input id="est-' + sid + '" data-f="est" inputmode="decimal" autocomplete="off" placeholder="0"></label>' +
+        '<label class="f"><span class="est-lab">Estimated cost (₱)</span><div class="est-in"><input id="est-' + sid + '" data-f="est" inputmode="decimal" autocomplete="off" placeholder="0"><select data-f="unit" aria-label="Estimate is a total or per guest"><option value="">total</option><option value="guest">per guest</option></select></div></label>' +
         '<label class="f"><span>Actual cost (₱)</span><input id="actual-' + sid + '" data-f="actual" inputmode="decimal" autocomplete="off" placeholder="0"></label>' +
         '<label class="f"><span>Due date</span><input id="due-' + sid + '" data-f="due" type="date"></label>' +
         '<label class="f"><span>Who’s handling it</span><select id="who-' + sid + '" data-f="who">' + WHO.map(w => '<option value="' + w + '">' + (w || "Not assigned") + '</option>').join("") + '</select></label>' +
@@ -1869,7 +1909,7 @@ function patchRow(r, it, wi){
   r.it = it;
   const open = ui.expanded.has(it.id);
   const sug0 = suggested(it);
-  const rsig = [it.title, it.hint, it.done, it.hidden, it.notes, it.est, it.actual, paidOf(it), it.due, it.who, open, isBehind(it, wi), sug0, ui.view, it.cat, it.phase, r.confirm, it.custom, settings.tier, settings.area, settings.guests, today().getTime()].join("\u00a6");
+  const rsig = [it.title, it.hint, it.done, it.hidden, it.notes, it.est, it.inVal, it.inUnit, it.estFull, it.estTrim, it.actual, paidOf(it), it.due, it.who, open, isBehind(it, wi), sug0, ui.view, it.cat, it.phase, r.confirm, it.custom, settings.tier, settings.area, settings.guests, today().getTime()].join("\u00a6");
   if (r.sig === rsig) return;
   r.sig = rsig;
   r.el.classList.toggle("done", it.done);
@@ -1899,11 +1939,13 @@ function patchRow(r, it, wi){
   r.det.hidden = !open;
   if (open){
     setField(r.f.notes, it.notes, it.id);
-    setField(r.f.est, it.est != null ? fmtNum(it.est) : "", it.id);
+    setField(r.f.est, it.inVal != null ? fmtNum(it.inVal) : "", it.id);
+    setField(r.f.unit, it.inUnit, it.id);
+    r.el.querySelector(".est-lab").textContent = isTrim() ? "Trimmed estimate (₱)" : "Estimated cost (₱)";
     setField(r.f.actual, it.actual != null ? fmtNum(it.actual) : "", it.id);
     setField(r.f.due, it.due, it.id);
     setField(r.f.who, it.who, it.id);
-    r.f.est.placeholder = sug > 0 ? fmtNum(sug) + " suggested" : "0";
+    r.f.est.placeholder = estPlaceholder(it, sug);
     renderCostNote(r, it, sug);
     const key = (it.custom ? "c" : "t") + (it.hidden ? "h" : "v") + (r.confirm ? "x" : "");
     if (r.actKey !== key){ r.actKey = key; renderActs(r, it); }
@@ -2068,10 +2110,12 @@ function renderBudget(items, wi){
   // headline figures
   const stats = $("bud-stats"); stats.replaceChildren();
   const stat = (k, v, cls) => { const d = el("div", "bud-stat"); d.append(el("p", "k", k), el("p", "v" + (cls ? " " + cls : ""), v)); stats.append(d); };
-  stat("Expected cost", peso(expT));
+  stat(isTrim() ? "Expected cost, trimmed" : "Expected cost", peso(expT));
   stat("Spent so far", peso(spentT));
   stat("Your budget", B ? peso(B) : "Not set");
   if (B) stat(expT > B ? "Over budget" : "Left in budget", peso(Math.abs(B - expT)), expT > B ? "warn-text" : "");
+  if (isTrim()) stat("Full plan", peso(planTotal(false)));
+  else if (anyTrim()) stat("Trimmed plan", peso(planTotal(true)));
   if (sepT) stat("Honeymoon (separate)", peso(sepT));
 
   // where the money goes
@@ -2123,7 +2167,9 @@ function renderBudget(items, wi){
       nameTd.append(btn);
       if (open) tr.classList.add("is-open");
       const c = COST[r.it.id];
-      if (r.own) nameTd.append(el("span", "src", "Your estimate"));
+      const perTxt = r.it.perEff != null ? ", " + peso(r.it.perEff) + " per guest" : "";
+      if (isTrim() && r.it.trimSet) nameTd.append(el("span", "src", "Trimmed" + perTxt));
+      else if (r.own) nameTd.append(el("span", "src", "Your estimate" + perTxt));
       else if (c && c.unit === "guest") nameTd.append(el("span", "src", `Suggested, ${settings.guests} guests`));
       else if (c && c.rough) nameTd.append(el("span", "src", "Rough estimate"));
       else nameTd.append(el("span", "src", "Suggested"));
@@ -2151,6 +2197,35 @@ function renderBudget(items, wi){
   t.append(tf);
   $("bud-note").textContent = "Expected cost uses your own estimate where you’ve entered one, otherwise the suggested cost. Items whose cost is counted under another item, or that are usually free, aren’t listed. Select an item to add what you’ve paid, your own estimate, or notes." + (ui.filter !== "all" || q ? " The table is filtered; the totals still cover every item." : "");
 }
+function estPlaceholder(it, sug){
+  if (isTrim() && it.inVal == null){
+    const c = clean(cur(it.id)), v = c.est != null ? c.est : it.inUnit === "guest" ? null : sug;
+    return v > 0 ? "Full plan: " + fmtNum(v) : it.inUnit === "guest" ? "Per guest" : "0";
+  }
+  if (it.inUnit === "guest") return "Per guest";
+  return sug > 0 ? fmtNum(sug) + " suggested" : "0";
+}
+// Plain-language lines under an estimate: the per-guest maths, and the other plan's amount.
+function estLines(it){
+  const out = [], g = guestCount();
+  if (it.perEff != null) out.push(peso(it.perEff) + " per guest × " + g + " guests = " + peso(it.est) + ".");
+  if (isTrim()){
+    if (it.trimSet){ const f = it.estFull != null ? it.estFull : suggested(it, "lo"); out.push("Full plan: " + peso(f) + "."); }
+    else out.push("Not trimmed, so the Trimmed plan uses your full-plan amount. Type an amount here to trim it.");
+  } else if (it.trimSet) out.push("Trimmed plan: " + peso(it.estTrim) + ".");
+  return out;
+}
+function estField(it, sid, sug){
+  const lab = el("label", "f"); lab.append(el("span", null, isTrim() ? "Trimmed estimate (₱)" : "Your estimate (₱)"));
+  const wrap = el("div", "est-in");
+  const inp = el("input"); inp.id = "b-est-" + sid; inp.dataset.bf = "est"; inp.setAttribute("inputmode", "decimal"); inp.autocomplete = "off";
+  inp.value = it.inVal != null ? fmtNum(it.inVal) : ""; inp.placeholder = estPlaceholder(it, sug);
+  const sel = el("select"); sel.dataset.bf = "unit"; sel.setAttribute("aria-label", "Estimate is a total or per guest");
+  for (const [v, t] of [["", "total"], ["guest", "per guest"]]){ const o = el("option", null, t); o.value = v; sel.append(o); }
+  sel.value = it.inUnit || "";
+  wrap.append(inp, sel); lab.append(wrap);
+  return lab;
+}
 function budEditRow(it){
   const sid = it.id.replace(/[^\w-]/g, "");
   const tr = el("tr", "edit-row"); const td = el("td"); td.colSpan = 5;
@@ -2167,8 +2242,10 @@ function budEditRow(it){
   const grid = el("div", "bud-edit-grid");
   grid.append(
     field("Actual cost (₱)", "actual", "input", it.actual != null ? fmtNum(it.actual) : "", "What you’ve paid"),
-    field("Your estimate (₱)", "est", "input", it.est != null ? fmtNum(it.est) : "", sug > 0 ? fmtNum(sug) + " suggested" : "0")
+    estField(it, sid, sug)
   );
+  const el2 = estLines(it);
+  if (el2.length) grid.append(el("p", "help bud-exp-note", el2.join(" ")));
   const notes = field("Notes", "notes", "textarea", it.notes || "", "Supplier, quote, due dates, reminders");
   notes.classList.add("bud-notes");
   const ex = expFor(it.id);
@@ -2214,6 +2291,7 @@ function renderCostNote(r, it, sug){
   if (areaApplies(it, c)) adj.push("lowered about 30% for a provincial wedding");
   if (adj.length) add(" Adjusted: " + adj.join(" and ") + ".");
   if (it.est != null) add(" You’ve entered your own estimate, so the budget uses yours.");
+  for (const line of estLines(it)) add(" " + line);
   if (c.note) add(" " + c.note);
   if (c.rough) add(" Rough estimate; not from a published price guide.", "span", "rough");
 }
@@ -2314,7 +2392,26 @@ function flushField(id, f){
   const k = id + "|" + f, p = pend[k];
   if (!p) return;
   clearTimeout(p.t); delete pend[k];
-  writeItem(id, {[f]:p.val});
+  writeItem(id, f === "est" ? estPatch(id, p.val) : {[f]:p.val});
+}
+// Which stored field an estimate goes to: the full plan's, or the Trimmed plan's when Trimmed is on.
+function estPatch(id, val){
+  const c = clean(cur(id));
+  if (isTrim()){
+    const u = val == null ? "" : trimUnitOf(c), patch = {trim:val};
+    if ((c.trimUnit || "") !== u) patch.trimUnit = u;
+    return patch;
+  }
+  return {est:val};
+}
+function setUnit(id, u){
+  flushField(id, "est");
+  const c = clean(cur(id)), g = guestCount();
+  const conv = (v, from) => v == null ? null : from === u ? v : u === "guest" ? Math.round(v / g) : Math.round(v * g);
+  if (isTrim()){
+    const has = c.trim != null;
+    writeItem(id, {trim: has ? conv(c.trim, c.trimUnit) : (c.est != null ? conv(c.est, c.unit) : null), trimUnit:u});
+  } else writeItem(id, {est:conv(c.est, c.unit), unit:u});
 }
 
 let sTimer = 0;
@@ -2339,7 +2436,7 @@ function applySettings(d){
     tables: Array.isArray(d.tables) ? [...new Set(d.tables.map(x => str(x, 40).trim()).filter(Boolean))].slice(0, 80) : [],
     budget: num(d.budget),
     guests: typeof d.guests === "number" && d.guests >= 1 && d.guests <= 3000 ? Math.round(d.guests) : 50,
-    tier: TIERS.includes(d.tier) ? d.tier : "lo",
+    tier: PLAN_TIERS.includes(d.tier) ? d.tier : "lo",
     area: d.area === "prov" ? "prov" : "mm",
     planStart: parseDate(d.planStart) ? d.planStart : "",
     look: d.look && typeof d.look === "object" ? cleanLook(d.look) : null,
@@ -2386,6 +2483,7 @@ $("list").addEventListener("change", e => {
   const f = e.target.dataset && e.target.dataset.f; if (!f) return;
   const id = e.target.closest(".item").dataset.id;
   if (f === "due" || f === "who") writeItem(id, {[f]:e.target.value});
+  else if (f === "unit") setUnit(id, e.target.value);
   else flushField(id, f);
 });
 $("list").addEventListener("focusout", e => {
@@ -2439,17 +2537,18 @@ $("bud-view").addEventListener("click", e => {
   }
 });
 $("bud-view").addEventListener("input", e => {
-  const f = e.target.dataset && e.target.dataset.bf; if (!f || f === "done") return;
+  const f = e.target.dataset && e.target.dataset.bf; if (!f || f === "done" || f === "unit") return;
   queueField(e.target.closest(".bud-edit").dataset.id, f, e.target.value);
 });
 $("bud-view").addEventListener("change", e => {
   const f = e.target.dataset && e.target.dataset.bf; if (!f) return;
   const id = e.target.closest(".bud-edit").dataset.id;
   if (f === "done"){ writeItem(id, {done:e.target.checked}); return; }
+  if (f === "unit"){ setUnit(id, e.target.value); return; }
   flushField(id, f);
 });
 $("bud-view").addEventListener("focusout", e => {
-  const f = e.target.dataset && e.target.dataset.bf; if (!f || f === "done") return;
+  const f = e.target.dataset && e.target.dataset.bf; if (!f || f === "done" || f === "unit") return;
   flushField(e.target.closest(".bud-edit").dataset.id, f);
   setTimeout(renderAll, 0);
 });
@@ -4334,7 +4433,7 @@ function supplierDetails(sp, itemMap){
   if (sp.quote != null && it){
     const p = el("div", "g-sync");
     if (it.est === sp.quote) p.append(document.createTextNode("This quote is your cost estimate for “" + it.title + "”."));
-    else p.append(document.createTextNode("Use this quote as your cost estimate for “" + it.title + "”? "), linkBtn("Use " + peso(sp.quote), "", () => { writeItem(it.id, {est:sp.quote}); toast("Estimate for “" + it.title + "” set to " + peso(sp.quote) + "."); }));
+    else p.append(document.createTextNode("Use this quote as your cost estimate for “" + it.title + "”? "), linkBtn("Use " + peso(sp.quote), "", () => { writeItem(it.id, {est:sp.quote, unit:""}); toast("Estimate for “" + it.title + "” set to " + peso(sp.quote) + "."); }));
     d.append(p);
   }
   const del = el("div", "g-del");
