@@ -739,7 +739,7 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
 
   <div class="est-bar">
     <span class="k" id="tier-label">Cost estimates</span>
-    <label class="est-guests" for="guests"><span>Guests</span><input id="guests" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+    <label class="est-guests" for="guests"><span id="guests-lab">Guests</span><input id="guests" inputmode="numeric" maxlength="4" autocomplete="off"></label>
     <div class="seg" id="tier" role="group" aria-labelledby="tier-label">
       <button type="button" data-v="lo" aria-pressed="true">Simple</button>
       <button type="button" data-v="mid" aria-pressed="false">Mid-range</button>
@@ -750,7 +750,7 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
       <button type="button" data-v="mm" aria-pressed="true">Metro Manila</button>
       <button type="button" data-v="prov" aria-pressed="false">Province</button>
     </div>
-    <span class="help">Suggested costs use 2026 Metro Manila price guides and scale with your guest count. Province lowers them about 30%, since provincial weddings often cost 20–40% less. Simple, Mid-range and Premium show the price guide only, so you can compare. My plan uses your own amounts, with Simple prices where you haven’t set one. Trimmed is your leaner version of My plan: lines you haven’t trimmed keep their My plan amount.</span>
+    <span class="help">Suggested costs use 2026 Metro Manila price guides and scale with your guest count. Province lowers them about 30%, since provincial weddings often cost 20–40% less. Simple, Mid-range and Premium show the price guide only, so you can compare. My plan uses your own amounts, with Simple prices where you haven’t set one. Trimmed is your leaner version of My plan, with its own guest count: lines you haven’t trimmed keep their My plan amount.</span>
   </div>
 
   <div class="toolbar">
@@ -1522,7 +1522,9 @@ function clean(s){
 function cur(id){ return {...(state[id] || {}), ...(overlay[id] || {})}; }
 // Estimates can be a total or an amount per guest, and the Trimmed plan can have its own amount.
 // est is the total the budget uses in the current plan; inVal/inUnit are what the estimate box shows.
-const guestCount = () => settings.guests || 50;
+// The Trimmed plan can have its own guest count; everything else uses the main one.
+const planGuests = () => (isTrim() && settings.trimGuests) || settings.guests || 50;
+const guestCount = planGuests;
 const trimUnitOf = c => (c.trim != null || c.trimUnit) ? c.trimUnit : c.unit;
 function costFields(c){
   const g = guestCount();
@@ -1592,8 +1594,8 @@ function wedInfo(){
   const left = daysBetween(today(), w);
   return {date:w, left, cur:PHASES.findIndex(p => left >= p.min)};
 }
-function unitCount(c){ const g = settings.guests || 50; return c.unit === "guest" ? g : c.unit === "invite" ? Math.ceil(g / 2) : 1; }
-const sizeFactor = () => Math.min(2, Math.max(0.6, (settings.guests || 50) / 100));
+function unitCount(c){ const g = planGuests(); return c.unit === "guest" ? g : c.unit === "invite" ? Math.ceil(g / 2) : 1; }
+const sizeFactor = () => Math.min(2, Math.max(0.6, planGuests() / 100));
 const areaApplies = (it, c) => settings.area === "prov" && it.cat !== "docs" && !c.sep;
 function suggested(it, tier){
   const c = !it.custom && COST[it.id];
@@ -1608,12 +1610,14 @@ function suggested(it, tier){
 const estimateOf = it => it.est != null ? it.est : suggested(it);
 // Total for My plan (your amounts, Simple prices elsewhere) or for the Trimmed plan.
 function planTotal(trim){
-  let t = 0;
-  for (const i of merged()){
-    if (i.hidden || (COST[i.id] && COST[i.id].incl) || isSep(i)) continue;
-    const mine = i.estFull != null ? i.estFull : suggested(i, "lo");
-    t += trim && i.estTrim != null ? i.estTrim : mine;
-  }
+  const keep = settings.tier; let t = 0;
+  settings.tier = trim ? "trim" : "mine";
+  try {
+    for (const i of merged()){
+      if (i.hidden || (COST[i.id] && COST[i.id].incl) || isSep(i)) continue;
+      t += estimateOf(i);
+    }
+  } finally { settings.tier = keep; }
   return t;
 }
 const anyTrim = () => merged().some(i => i.trimSet && !i.hidden);
@@ -1656,7 +1660,8 @@ function renderHeader(wi){
   $("same-venue").checked = settings.sameVenue;
   $("reception").hidden = settings.sameVenue;
   setVal($("budget"), settings.budget != null ? fmtNum(settings.budget) : "");
-  setVal($("guests"), String(settings.guests));
+  setVal($("guests"), String(planGuests()));
+  $("guests-lab").textContent = isTrim() ? "Guests in Trimmed" : "Guests";
   const ini = initials(settings.names), mt = $("mono-text");
   mt.replaceChildren();
   if (ini){ const a = document.createElement("span"); a.className = "amp"; a.textContent = "&"; mt.append(ini[0], a, ini[1]); }
@@ -1712,7 +1717,7 @@ function renderSummary(items, wi){
   be.classList.toggle("over", !!B && planned > B);
   bb.classList.toggle("over", !!B && spent > B);
   const sub = $("s-budget-sub"); sub.replaceChildren();
-  if (isTrim()) sub.append(document.createTextNode("Trimmed plan · "));
+  if (isTrim()) sub.append(document.createTextNode("Trimmed plan" + (settings.trimGuests ? ", " + settings.trimGuests + " guests" : "") + " · "));
   else if (isGuide()) sub.append(document.createTextNode(GUIDE_NAME[settings.tier] + " price guide · "));
   sub.append(document.createTextNode(peso(spent) + " spent so far · "));
   if (!B) sub.append(document.createTextNode("Set your budget below to compare."));
@@ -1913,7 +1918,7 @@ function patchRow(r, it, wi){
   r.it = it;
   const open = ui.expanded.has(it.id);
   const sug0 = suggested(it);
-  const rsig = [it.title, it.hint, it.done, it.hidden, it.notes, it.est, it.inVal, it.inUnit, it.estFull, it.estTrim, it.actual, paidOf(it), it.due, it.who, open, isBehind(it, wi), sug0, ui.view, it.cat, it.phase, r.confirm, it.custom, settings.tier, settings.area, settings.guests, today().getTime()].join("\u00a6");
+  const rsig = [it.title, it.hint, it.done, it.hidden, it.notes, it.est, it.inVal, it.inUnit, it.estFull, it.estTrim, it.actual, paidOf(it), it.due, it.who, open, isBehind(it, wi), sug0, ui.view, it.cat, it.phase, r.confirm, it.custom, settings.tier, settings.area, settings.guests, settings.trimGuests, today().getTime()].join("\u00a6");
   if (r.sig === rsig) return;
   r.sig = rsig;
   r.el.classList.toggle("done", it.done);
@@ -2114,12 +2119,13 @@ function renderBudget(items, wi){
   // headline figures
   const stats = $("bud-stats"); stats.replaceChildren();
   const stat = (k, v, cls) => { const d = el("div", "bud-stat"); d.append(el("p", "k", k), el("p", "v" + (cls ? " " + cls : ""), v)); stats.append(d); };
-  stat(isTrim() ? "Expected cost, trimmed" : isGuide() ? "Expected cost, " + TIER_LABEL[settings.tier] + " guide" : "Expected cost", peso(expT));
+  const tg = settings.trimGuests && settings.trimGuests !== settings.guests;
+  stat(isTrim() ? "Expected cost, trimmed" + (tg ? " (" + settings.trimGuests + " guests)" : "") : isGuide() ? "Expected cost, " + TIER_LABEL[settings.tier] + " guide" : "Expected cost", peso(expT));
   stat("Spent so far", peso(spentT));
   stat("Your budget", B ? peso(B) : "Not set");
   if (B) stat(expT > B ? "Over budget" : "Left in budget", peso(Math.abs(B - expT)), expT > B ? "warn-text" : "");
-  if (!settings.tier || settings.tier !== "mine") stat("My plan", peso(planTotal(false)));
-  if (!isTrim() && anyTrim()) stat("Trimmed plan", peso(planTotal(true)));
+  if (settings.tier !== "mine") stat("My plan" + (isTrim() && tg ? " (" + settings.guests + " guests)" : ""), peso(planTotal(false)));
+  if (!isTrim() && (anyTrim() || tg)) stat("Trimmed plan" + (tg ? " (" + settings.trimGuests + " guests)" : ""), peso(planTotal(true)));
   if (sepT) stat("Honeymoon (separate)", peso(sepT));
 
   // where the money goes
@@ -2175,7 +2181,7 @@ function renderBudget(items, wi){
       if (isTrim() && r.it.trimSet) nameTd.append(el("span", "src", "Trimmed" + perTxt));
       else if (isTrim() && r.own) nameTd.append(el("span", "src", "My plan" + perTxt));
       else if (r.own) nameTd.append(el("span", "src", "Your estimate" + perTxt));
-      else if (c && c.unit === "guest") nameTd.append(el("span", "src", `Suggested, ${settings.guests} guests`));
+      else if (c && c.unit === "guest") nameTd.append(el("span", "src", `Suggested, ${planGuests()} guests`));
       else if (c && c.rough) nameTd.append(el("span", "src", "Rough estimate"));
       else nameTd.append(el("span", "src", "Suggested"));
       nameTd.append(el("span", "src when-inline", PH[r.it.phase].label));
@@ -2298,7 +2304,7 @@ function renderCostNote(r, it, sug){
   add(peso(sug), "b");
   add(".");
   const adj = [];
-  if (c.scale && sizeFactor() !== 1) adj.push(`scaled for ${settings.guests} guests`);
+  if (c.scale && sizeFactor() !== 1) adj.push(`scaled for ${planGuests()} guests`);
   if (areaApplies(it, c)) adj.push("lowered about 30% for a provincial wedding");
   if (adj.length) add(" Adjusted: " + adj.join(" and ") + ".");
   if (it.est != null) add(" You’ve entered your own estimate, so the budget uses yours.");
@@ -2447,6 +2453,7 @@ function applySettings(d){
     tables: Array.isArray(d.tables) ? [...new Set(d.tables.map(x => str(x, 40).trim()).filter(Boolean))].slice(0, 80) : [],
     budget: num(d.budget),
     guests: typeof d.guests === "number" && d.guests >= 1 && d.guests <= 3000 ? Math.round(d.guests) : 50,
+    trimGuests: typeof d.trimGuests === "number" && d.trimGuests >= 1 && d.trimGuests <= 3000 ? Math.round(d.trimGuests) : null,
     tier: PLAN_TIERS.includes(d.tier) ? d.tier : "lo",
     area: d.area === "prov" ? "prov" : "mm",
     planStart: parseDate(d.planStart) ? d.planStart : "",
@@ -2521,7 +2528,9 @@ $("budget").addEventListener("blur", () => renderAll());
 $("guests").addEventListener("input", e => {
   const n = parseInt(String(e.target.value).replace(/\D/g, ""), 10);
   if (!(n >= 1 && n <= 3000)) return;
-  settings.guests = n; sDirty.add("guests"); queueSettings(700); renderAll();
+  if (isTrim()){ settings.trimGuests = n; sDirty.add("trimGuests"); }
+  else { settings.guests = n; sDirty.add("guests"); }
+  queueSettings(700); renderAll();
 });
 $("guests").addEventListener("blur", () => renderAll());
 $("area").addEventListener("click", e => {
