@@ -8,7 +8,7 @@
 const TOKEN = 'CHANGE-ME-TO-A-LONG-RANDOM-STRING';
 // Guests type this on the invitation page. Share it only with the people you invite.
 const PASSPHRASE = 'CHANGE-ME-GUEST-PASSPHRASE';
-const TABS = {settings: 'Settings', items: 'Checklist', suppliers: 'Suppliers', roles: 'Roles', guests: 'Guests', extras: 'Day of'};
+const TABS = {settings: 'Settings', items: 'Checklist', suppliers: 'Suppliers', roles: 'Roles', guests: 'Guests', extras: 'Day of', expenses: 'Expenses'};
 
 function out(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
@@ -101,12 +101,14 @@ function doPost(e) {
     if (req.action === 'pull') {
       return out({ok: true, rev: getRev(), data: {
         settings: readSettings(), items: readTable(TABS.items), suppliers: readTable(TABS.suppliers),
-        roles: readTable(TABS.roles), guests: readTable(TABS.guests), extras: readTable(TABS.extras)}});
+        roles: readTable(TABS.roles), guests: readTable(TABS.guests), extras: readTable(TABS.extras), expenses: readTable(TABS.expenses)}});
     }
     if (req.action === 'push' && req.data) {
       writeSettings(req.data.settings);
       ['items', 'suppliers', 'roles', 'guests'].forEach(k => writeTable(TABS[k], req.data[k]));
       if (req.data.extras) writeTable(TABS.extras, req.data.extras);
+      // the Expenses tab: only planners that know about expenses send it, so older copies never wipe it
+      if (req.data.expenses) writeTable(TABS.expenses, req.data.expenses);
       clearInviteCache();
       return out({ok: true, rev: bump()});
     }

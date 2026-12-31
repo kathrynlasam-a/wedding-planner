@@ -456,6 +456,22 @@ button,input,select,textarea{font:inherit;color:inherit}
 .sel .pal-dots i{width:14px;height:14px}
 .look-group .look-row .seg{justify-self:stretch;justify-content:flex-start;width:100%}
 .budget{display:flex;flex-direction:column;gap:18px}
+.exp{margin:18px 0 6px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.exp-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:10px}
+.exp-title{font-size:18px;margin:0}
+.exp-add{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+.exp-btns{display:flex;gap:8px}
+.exp-guess{grid-column:1/-1;margin:0;font-size:13px;color:var(--muted);min-height:1.2em}
+.exp-list{display:grid;gap:8px;margin-top:12px}
+.exp-row{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.exp-row.unsorted{border-color:var(--warn);border-style:dashed}
+.exp-row.editing{outline:2px solid var(--accent)}
+.exp-top{display:flex;justify-content:space-between;gap:12px;font-weight:600}
+.exp-amt{white-space:nowrap}
+.exp-sub{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:6px;font-size:13px;color:var(--muted)}
+.exp-sub .t-sel.exp-line{width:auto;max-width:min(100%,460px);min-width:0;flex:1 1 300px}
+.exp-more{justify-self:start;margin-top:2px}
+@media (max-width:760px){.exp-add{grid-template-columns:1fr 1fr}.exp-what{grid-column:1/-1}.exp-btns{grid-column:1/-1}}
 .bud-stats{display:flex;flex-wrap:wrap;gap:12px 36px}
 .bud-stat p{margin:0}
 .bud-stat .v{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px}
@@ -790,6 +806,22 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
           <p class="gh-meta" id="bud-meta"></p>
         </div>
         <div class="bud-stats" id="bud-stats"></div>
+        <section class="exp" id="exp-box" aria-labelledby="exp-title">
+          <div class="exp-head">
+            <h3 class="gh-title exp-title" id="exp-title">Expenses</h3>
+            <p class="gh-meta" id="exp-meta">Add what you’ve paid. Each one goes to its budget line by itself, and you can change it.</p>
+          </div>
+          <form class="exp-add" id="exp-add" autocomplete="off">
+            <label class="f exp-what"><span>What did you pay for?</span><input id="exp-what" maxlength="120" placeholder="e.g. Villa Ardin reservation fee" required></label>
+            <label class="f"><span>Amount (₱)</span><input id="exp-amt" inputmode="decimal" placeholder="0" required></label>
+            <label class="f"><span>Date</span><input id="exp-date" type="date"></label>
+            <label class="f"><span>Paid by</span><input id="exp-who" maxlength="40" placeholder="Optional" list="exp-whos"></label>
+            <datalist id="exp-whos"></datalist>
+            <div class="exp-btns"><button class="btn btn-primary" type="submit" id="exp-go">Add expense</button><button class="btn" type="button" id="exp-cancel" hidden>Cancel</button></div>
+            <p class="exp-guess" id="exp-guess" aria-live="polite"></p>
+          </form>
+          <div class="exp-list" id="exp-list"></div>
+        </section>
         <div class="bud-chart">
           <div class="chart-head"><p class="k">Where the money goes</p><div class="legend"><span><i class="sw sw-exp"></i>Expected</span><span><i class="sw sw-spn"></i>Spent</span></div></div>
           <div id="bud-bars"></div>
@@ -1623,10 +1655,10 @@ function renderSummary(items, wi){
     ss.append(document.createTextNode(todo === 0 ? "Nothing left in this stage. " : `${todo} to do in this stage. `), linkBtn("Show this stage", "", goToStage));
   }
 
-  let spent = 0, planned = 0, sepTotal = 0;
+  let spent = expUnsorted(), planned = 0, sepTotal = 0;
   for (const i of active){
     if (isSep(i)){ sepTotal += estimateOf(i); continue; }
-    if (i.actual != null) spent += i.actual;
+    spent += paidOf(i);
     planned += estimateOf(i);
   }
   $("s-est").textContent = peso(planned);
@@ -1837,7 +1869,7 @@ function patchRow(r, it, wi){
   r.it = it;
   const open = ui.expanded.has(it.id);
   const sug0 = suggested(it);
-  const rsig = [it.title, it.hint, it.done, it.hidden, it.notes, it.est, it.actual, it.due, it.who, open, isBehind(it, wi), sug0, ui.view, it.cat, it.phase, r.confirm, it.custom, settings.tier, settings.area, settings.guests, today().getTime()].join("\u00a6");
+  const rsig = [it.title, it.hint, it.done, it.hidden, it.notes, it.est, it.actual, paidOf(it), it.due, it.who, open, isBehind(it, wi), sug0, ui.view, it.cat, it.phase, r.confirm, it.custom, settings.tier, settings.area, settings.guests, today().getTime()].join("\u00a6");
   if (r.sig === rsig) return;
   r.sig = rsig;
   r.el.classList.toggle("done", it.done);
@@ -1855,7 +1887,7 @@ function patchRow(r, it, wi){
   if (it.due){ const dd = parseDate(it.due); if (dd) c.push(chip("Due " + fmtShort(dd), !it.done && dd < today() ? "behind" : "")); }
   if (it.who) c.push(chip(it.who));
   const sug = suggested(it);
-  if (it.actual != null) c.push(chip(peso(it.actual) + " spent", "money"));
+  if (paidOf(it) > 0) c.push(chip(peso(paidOf(it)) + " spent", "money"));
   else if (it.est != null) c.push(chip("Est. " + peso(it.est), "money"));
   else if (sug > 0) c.push(chip("About " + peso(sug), "est"));
   if (it.notes) c.push(chip("Notes"));
@@ -1878,13 +1910,158 @@ function patchRow(r, it, wi){
   }
 }
 function el(tag, cls, text){ const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+/* ---------- Expenses: what you've paid, each sorted into a budget line ---------- */
+const eUi = {editing:"", all:false};
+function eSave(){ if (mode === "local") persistLocal(); }
+function expAll(){ return Object.entries(eState).filter(([, e]) => e && isFinite(e.amount)).map(([id, e]) => ({id, ...e})); }
+// a budget line an expense can count toward: an active item with a cost (not one counted inside another)
+let eLines = null;
+function expLines(){
+  if (!eLines){
+    eLines = merged().filter(i => !i.hidden && !(COST[i.id] && COST[i.id].incl) && ((COST[i.id] && COST[i.id].v) || suggested(i) > 0 || i.est != null || i.actual != null));
+    queueMicrotask(() => { eLines = null; });
+  }
+  return eLines;
+}
+function expLineOk(id){ return !!id && expLines().some(i => i.id === id); }
+function expFor(id){ return expAll().filter(e => e.item === id); }
+function paidOf(i){ return (i.actual || 0) + expFor(i.id).reduce((a, e) => a + e.amount, 0); }
+function expUnsorted(){ return expAll().filter(e => !expLineOk(e.item)).reduce((a, e) => a + e.amount, 0); }
+// guessing the budget line: a supplier named in it first (its category's line), then words that point to a line
+const E_GENERIC = new Set(["the","and","events","event","place","catering","caterer","venue","resort","hotel","cafe","café","services","studio","inc","co","villa","garden","gardens","farm","hall","pavilion","glass","place","eat","all","you","can"]);
+const E_RULES = [
+  [/\b(sde|same[- ]day edit)/, "sp02"], [/\bpre-?nup/, "sp05"], [/\bphoto ?booth/, "sp06"],
+  [/\b(photo|video|cinemat|film)/, "sp01"],
+  [/\b(hmua|make-?up|hair and make|airbrush)/, "at03"], [/\btrial\b/, "at08"],
+  [/\b(gown|wedding dress|bridal dress|bride'?s dress)/, "at01"], [/\b(barong|groom'?s suit|tux)/, "at02"],
+  [/\b(parents'? (outfit|attire|dress)|mother'?s? (dress|gown)|father'?s? (barong|suit))/, "at05"],
+  [/\b(suits?|coats?|entourage (attire|outfit|dress)|bridesmaids?'? (dress|gown)|groomsm)/, "at04"],
+  [/\b(veil and cord|cord)\b/, "ch19"], [/\brings?\b/, "at06"], [/\b(shoes|heels|veil|accessor|jewel|earrings|tiara)/, "at07"],
+  [/\b(arrhae|coins)\b/, "ch18"], [/\bcandles?\b/, "ch20"], [/\bbible\b/, "ch21"], [/\b(program|missal)\b/, "ch22"],
+  [/\b(love offering|officiant|pastor)/, "ch26"], [/\bcounsel+ing/, "ch07"], [/\b(pmoc|seminar)/, "dc06"],
+  [/\bcenomar/, "dc02"], [/\bbirth cert/, "dc01"], [/\bmarriage cert/, "dc14"], [/\blicen[cs]e/, "dc07"], [/\b(cedula|2x2|id photo)/, "dc09"],
+  [/\b(worship|musicians?|choir|strings|violin|acoustic)/, "ch08"], [/\b(ceremony (flowers|decor|styling)|aisle|arch)\b/, "ch09"],
+  [/\b(bouquets?|boutonni|corsages?|florist|flowers?)/, "sp03"],
+  [/\b(coordinat|odc|on[- ]the[- ]day)/, "pl06"], [/\b(host|emcee)\b/, "rc03"],
+  [/\b(lights?|sounds?|dj|led wall|band|projector)\b/, "rc04"], [/\b(styl(ist|ing)|decor|backdrop|centerpieces?|ceiling)/, "rc05"],
+  [/\bcakes?\b/, "rc06"], [/\b(giveaways?|souvenirs?|favou?rs?)\b/, "rc07"], [/\b(crew|supplier) meals?/, "rc15"],
+  [/\b(cater|food|tasting|buffet|lechon|menu|per head)/, "rc02"], [/\btokens?\b/, "en11"],
+  [/\b(bridal|wedding) car\b/, "sp07"], [/\b(van|coaster|gas|toll|parking|transport|grab|bus)\b/, "sp11"],
+  [/\b(prep room|hotel suite|getting ready)/, "sp04"], [/\b(airbnb|accommodation|overnight|lodging|rooms?|villas?|hotel|stay)\b/, "gs05"],
+  [/\bsave[- ]the[- ]dates?/, "gs03"], [/\b(invitations?|invites?|printing|stationery)\b/, "gs04"], [/\b(website|domain|hashtag)\b/, "gs07"],
+  [/\bthank[- ]you (cards?|notes?)/, "gs09"], [/\bpama?nhikan/, "pl02"], [/\b(envelopes?|tips?)\b/, "pl09"],
+  [/\b(honeymoon|flights?|airfare|plane tickets?)/, "hm01"], [/\bemergency kit/, "at10"],
+  [/\b(venue|reservation|events? place|pavilion|rental|chapel|church fee|corkage)/, "venue"],
+];
+function expGuess(text){
+  const t = " " + String(text || "").toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9ñ& ]+/g, " ").replace(/\s+/g, " ") + " ";
+  const venue = settings.sameVenue || !/\breception\b/.test(t) ? "ch01" : "rc01";
+  const lines = new Set(expLines().map(i => i.id));
+  for (const sp of Object.values(sState)){
+    if (!sp || !sp.name) continue;
+    const words = String(sp.name).toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9ñ ]+/g, " ").split(/\s+/).filter(w => w.length > 2 && !E_GENERIC.has(w)).slice(0, 2);
+    if (!words.length || !t.includes(" " + words.join(" ") + " ") && !(words.length > 1 && t.includes(" " + words[0] + " "))) continue;
+    const cat = settings.sameVenue && sp.cat === "reception" ? "ceremony" : sp.cat;
+    const id = cat === "ceremony" || cat === "reception" ? venue : S_CATMAP[cat] && S_CATMAP[cat].item;
+    if (id && lines.has(id)) return {id, why:sp.name};
+  }
+  for (const [re, id0] of E_RULES){ const id = id0 === "venue" ? venue : id0; if (re.test(t) && lines.has(id)) return {id, why:""}; }
+  return {id:"", why:""};
+}
+function expLineLabel(id){ const it = expLines().find(i => i.id === id); return it ? it.title : "Not sorted yet"; }
+function expAmount(v){ const s = String(v || "").toLowerCase().replace(/[₱,\s]/g, ""); const m = /^(\d*\.?\d+)(k)?$/.exec(s); if (!m) return parseMoney(s); return Math.round(parseFloat(m[1]) * (m[2] ? 1000 : 1) * 100) / 100; }
+function expToday(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function expDateLabel(d){ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ""); return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString("en-PH", {month:"short", day:"numeric", year:"numeric"}) : ""; }
+function expShowGuess(){
+  const what = $("exp-what").value.trim(), g = $("exp-guess");
+  if (!what){ g.textContent = ""; return; }
+  const r = expGuess(what);
+  g.textContent = r.id ? "Goes to: " + expLineLabel(r.id) + (r.why ? " (" + r.why + ")" : "") : "Not sure which budget line. You can choose one after adding it.";
+}
+function expResetForm(){
+  eUi.editing = ""; $("exp-add").reset(); $("exp-date").value = expToday();
+  $("exp-go").textContent = "Add expense"; $("exp-cancel").hidden = true; $("exp-guess").textContent = "";
+}
+let eSig = "";
+function renderExpenses(active){
+  if (!$("exp-date").value) $("exp-date").value = expToday();
+  const list = expAll().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (b.created || 0) - (a.created || 0));
+  const lines = expLines();
+  const sig = JSON.stringify([list, lines.map(i => [i.id, i.title, i.cat]), eUi.editing, eUi.all]);
+  if (sig === eSig) return; eSig = sig;
+  const total = list.reduce((a, e) => a + e.amount, 0);
+  $("exp-meta").textContent = list.length ? peso(total) + " in " + list.length + (list.length === 1 ? " expense" : " expenses") + ". Each one counts toward its budget line below." : "Add what you’ve paid. Each one goes to its budget line by itself, and you can change it.";
+  const whos = [...new Set(list.map(e => e.who).filter(Boolean))];
+  $("exp-whos").replaceChildren(...whos.map(w => { const o = document.createElement("option"); o.value = w; return o; }));
+  const box = $("exp-list"); box.replaceChildren();
+  const SHOW = 8, shown = eUi.all ? list : list.filter((e, i) => i < SHOW || e.id === eUi.editing || !expLineOk(e.item));
+  for (const e of shown){
+    const row = el("div", "exp-row" + (expLineOk(e.item) ? "" : " unsorted") + (eUi.editing === e.id ? " editing" : ""));
+    const top = el("div", "exp-top"); top.append(el("span", "exp-name", e.what || "Expense"), el("span", "exp-amt", peso(e.amount)));
+    const sub = el("div", "exp-sub");
+    const meta = [expDateLabel(e.date), e.who ? "Paid by " + e.who : ""].filter(Boolean).join(" · ");
+    if (meta) sub.append(el("span", "exp-when", meta));
+    const sel = document.createElement("select"); sel.className = "t-sel exp-line"; sel.dataset.eline = e.id; sel.setAttribute("aria-label", "Budget line for " + (e.what || "this expense"));
+    const none = document.createElement("option"); none.value = ""; none.textContent = "Not sorted yet"; sel.append(none);
+    for (const c of CATS){
+      const its = lines.filter(i => i.cat === c.id); if (!its.length) continue;
+      const og = document.createElement("optgroup"); og.label = c.label;
+      for (const i of its){ const o = document.createElement("option"); o.value = i.id; o.textContent = i.title; og.append(o); }
+      sel.append(og);
+    }
+    sel.value = expLineOk(e.item) ? e.item : "";
+    const ed = el("button", "link", "Edit"); ed.type = "button"; ed.dataset.eedit = e.id;
+    const rm = el("button", "link danger", "Remove"); rm.type = "button"; rm.dataset.edel = e.id;
+    sub.append(sel, ed, rm);
+    row.append(top, sub); box.append(row);
+  }
+  if (list.length > shown.length || eUi.all && list.length > SHOW){
+    const more = el("button", "link exp-more", eUi.all ? "Show only the latest" : "Show all " + list.length + " expenses"); more.type = "button"; more.dataset.eall = "1";
+    box.append(more);
+  }
+}
+$("exp-what").addEventListener("input", expShowGuess);
+$("exp-add").addEventListener("submit", e => {
+  e.preventDefault();
+  if (mode === "readonly"){ toast("You have view-only access, so this wasn’t saved."); return; }
+  const what = $("exp-what").value.trim().slice(0, 120), amount = expAmount($("exp-amt").value);
+  if (!what){ $("exp-what").focus(); return; }
+  if (!(amount > 0)){ toast("Type the amount you paid, like 20000 or 20k."); $("exp-amt").focus(); return; }
+  const date = /^\d{4}-\d{2}-\d{2}$/.test($("exp-date").value) ? $("exp-date").value : expToday(), who = $("exp-who").value.trim().slice(0, 40);
+  const old = eUi.editing && eState[eUi.editing];
+  // a new expense, or one whose description changed while it was still auto-sorted, is sorted again
+  const item = old && (old.manual || old.what === what) ? old.item : expGuess(what).id;
+  const id = eUi.editing || "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  eState[id] = {date, what, amount, line:expLineLabel(item), who, item, manual:!!(old && old.manual && old.item === item), created:old ? old.created : Date.now()};
+  const was = !!eUi.editing; expResetForm(); eSave(); renderAll();
+  toast((was ? "Saved. " : "Added " + peso(amount) + ". ") + (item ? "It counts toward “" + expLineLabel(item) + "”." : "Choose its budget line in the list."));
+});
+$("exp-cancel").addEventListener("click", () => { expResetForm(); eSig = ""; renderAll(); });
+$("exp-list").addEventListener("change", e => {
+  const s = e.target.closest("select[data-eline]"); if (!s) return;
+  const x = eState[s.dataset.eline]; if (!x) return;
+  eState[s.dataset.eline] = {...x, item:s.value, line:expLineLabel(s.value), manual:true}; eSave(); renderAll();
+  toast(s.value ? "Moved to “" + expLineLabel(s.value) + "”." : "Marked as not sorted.");
+});
+$("exp-list").addEventListener("click", e => {
+  if (e.target.closest("[data-eall]")){ eUi.all = !eUi.all; renderAll(); return; }
+  const d = e.target.closest("[data-edel]"), ed = e.target.closest("[data-eedit]");
+  if (d){ const x = eState[d.dataset.edel]; if (!x) return; delete eState[d.dataset.edel]; if (eUi.editing === d.dataset.edel) expResetForm(); eSave(); renderAll(); toast("Removed “" + (x.what || "expense") + "”."); return; }
+  if (ed){
+    const x = eState[ed.dataset.eedit]; if (!x) return;
+    eUi.editing = ed.dataset.eedit; $("exp-what").value = x.what || ""; $("exp-amt").value = fmtNum(x.amount); $("exp-date").value = x.date || expToday(); $("exp-who").value = x.who || "";
+    $("exp-go").textContent = "Save changes"; $("exp-cancel").hidden = false; expShowGuess(); eSig = ""; renderAll(); $("exp-what").focus();
+  }
+});
 function renderBudget(items, wi){
   const active = items.filter(i => !i.hidden && !(COST[i.id] && COST[i.id].incl));
-  const rows = active.map(i => ({it:i, exp:estimateOf(i), spent:i.actual || 0, own:i.est != null}))
+  const rows = active.map(i => ({it:i, exp:estimateOf(i), spent:paidOf(i), own:i.est != null}))
     .filter(r => r.exp > 0 || r.spent > 0);
   const wedding = rows.filter(r => !isSep(r.it)), sep = rows.filter(r => isSep(r.it));
   const sum = (list, k) => list.reduce((a, r) => a + r[k], 0);
-  const expT = sum(wedding, "exp"), spentT = sum(wedding, "spent"), sepT = sum(sep, "exp");
+  const unsorted = expUnsorted();
+  const expT = sum(wedding, "exp"), spentT = sum(wedding, "spent") + unsorted, sepT = sum(sep, "exp");
+  renderExpenses(active);
   const B = settings.budget;
   $("bud-meta").textContent = `${wedding.length} items with a cost`;
 
@@ -1961,6 +2138,11 @@ function renderBudget(items, wi){
     }
   }
   if (!shown){ const tr = el("tr"); const td = el("td", "empty-row", "No items match. Clear the search or choose All."); td.colSpan = 5; tr.append(td); tbody.append(tr); }
+  if (unsorted){
+    const ur = el("tr", "cat-row"), utd = el("td"); utd.append("Expenses not sorted yet");
+    ur.append(utd, el("td", "when"), el("td", "num", "—"), el("td", "num", peso(unsorted)), el("td"));
+    tbody.append(ur);
+  }
   t.append(tbody);
   const tf = el("tfoot");
   const foot = (label, a, b, cls) => { const tr = el("tr", cls || ""); tr.append(el("td", null, label), el("td", "when"), el("td", "num", a), el("td", "num", b), el("td")); tf.append(tr); };
@@ -1989,6 +2171,8 @@ function budEditRow(it){
   );
   const notes = field("Notes", "notes", "textarea", it.notes || "", "Supplier, quote, due dates, reminders");
   notes.classList.add("bud-notes");
+  const ex = expFor(it.id);
+  if (ex.length) grid.append(el("p", "help bud-exp-note", "Plus " + peso(ex.reduce((a, e) => a + e.amount, 0)) + " from " + ex.length + (ex.length === 1 ? " expense" : " expenses") + " in your Expenses list."));
   const acts = el("div", "bud-edit-actions");
   const chkLab = el("label", "chk"); const chk = el("input"); chk.type = "checkbox"; chk.id = "b-done-" + sid; chk.dataset.bf = "done"; chk.checked = it.done;
   chkLab.append(chk, document.createTextNode(" Done"));
@@ -4389,7 +4573,7 @@ function exSuppliers(){
 function exChecklist(){
   const items = merged().filter(i => !i.hidden).sort((a, b) => PH[a.phase].i - PH[b.phase].i || CAT[a.cat].i - CAT[b.cat].i || (a.order || 0) - (b.order || 0));
   return [["Stage","Section","Task","Done","Due date","Who is handling it","Estimated cost (₱)","Actual cost (₱)","Suggested cost (₱)","Notes"],
-    ...items.map(i => { const sg = suggested(i); return [PH[i.phase].label, CAT[i.cat].label, i.title, i.done ? "Yes" : "No", i.due || "", i.who || "", i.est, i.actual, sg > 0 ? Math.round(sg) : "", i.notes]; })];
+    ...items.map(i => { const sg = suggested(i); return [PH[i.phase].label, CAT[i.cat].label, i.title, i.done ? "Yes" : "No", i.due || "", i.who || "", i.est, paidOf(i) || null, sg > 0 ? Math.round(sg) : "", i.notes]; })];
 }
 function exTable(rows){
   if (rows.length < 2) return "<p class=\"none\">Nothing here yet.</p>";
@@ -4402,7 +4586,7 @@ function exHtml(){
   const gl = guestList().filter(g => g.list !== "B"), bl = guestList().filter(g => g.list === "B"), heads = f => gl.filter(f).reduce((s, g) => s + g.party, 0);
   const items = merged().filter(i => !i.hidden);
   const est = items.reduce((s, i) => s + (i.actual != null ? i.actual : i.est != null ? i.est : Math.max(0, suggested(i))), 0);
-  const spent = items.reduce((s, i) => s + (i.actual || 0), 0);
+  const spent = items.reduce((s, i) => s + paidOf(i), 0) + expUnsorted();
   const sec = (t, body) => "<section><h2>" + exEsc(t) + "</h2>" + body + "</section>";
   return "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>" + exEsc(names) + " planner</title><style>" +
     "body{font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#17251d;background:#fff;margin:0;padding:24px;max-width:1100px;margin-inline:auto}h1{font:italic 600 34px Georgia,serif;margin:0 0 4px}h2{font:600 20px Georgia,serif;margin:32px 0 8px;border-bottom:1px solid #d2dcd1;padding-bottom:4px}" +
@@ -4890,6 +5074,7 @@ function exSeating(){
 /* ---------- connect ---------- */
 /* ---------- Wedding day: schedule, reception program, music, turnover list, design ideas ---------- */
 let xState = {};
+let eState = {};   // expenses: id -> {date, what, amount, line, who, item, created}
 const X_SCHEDULE = [
   [-480,"Bride wakes up and has breakfast","Bride",""],[-450,"Hair and makeup starts for the bride","Makeup artist",""],[-420,"Bridesmaids arrive for hair and makeup","Entourage",""],
   [-360,"Photo and video team arrives and shoots the details","Photo and video",""],[-330,"Flowers and crew meals are delivered","Florist, coordinator",""],[-300,"Groom wakes up and gets ready","Groom",""],
@@ -5161,6 +5346,7 @@ function applyData(d){
     rState = d.roles || {}; rExists = new Set(Object.keys(rState));
     gState = d.guests || {}; gExists = new Set(Object.keys(gState));
     if (d.extras !== undefined) xState = d.extras || {};
+    if (d.expenses !== undefined) eState = d.expenses || {};
   } catch (e) {}
 }
 function loadLocalData(){
@@ -5179,7 +5365,7 @@ function persistLocal(){
   if (cur !== lastSnap){ lastSnap = cur; schedulePush(); }
 }
 let lastSnap = null;
-function snapshot(){ return {settings, items:state, suppliers:sState, roles:rState, guests:gState, extras:xState}; }
+function snapshot(){ return {settings, items:state, suppliers:sState, roles:rState, guests:gState, extras:xState, expenses:eState}; }
 
 /* ---------- Google Sheet sync (optional, set up from the Sheet button) ---------- */
 const SYNC_KEY = "cwp-sync-v1";
@@ -5238,7 +5424,7 @@ try { const r = JSON.parse(localStorage.getItem(BASE_KEY) || "null"); if (r && r
 function setBase(){
   try { const d = JSON.parse(JSON.stringify(snapshot())); syncBase = d; localStorage.setItem(BASE_KEY, JSON.stringify({rev:sync.rev, data:d})); } catch (e) {}
 }
-const COLLS = ["items", "suppliers", "roles", "guests", "extras"];
+const COLLS = ["items", "suppliers", "roles", "guests", "extras", "expenses"];
 function mergeData(base, local, remote){
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const out = JSON.parse(JSON.stringify(remote || {}));
