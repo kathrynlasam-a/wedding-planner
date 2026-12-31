@@ -153,6 +153,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .seg button:hover{color:var(--ink)}
 .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .seg button:disabled{opacity:.4;cursor:not-allowed}
+.seg-group{display:inline-flex;gap:2px;padding-left:4px;margin-left:2px;border-left:1px solid var(--line)}
 .seg .seg-link{display:inline-flex;align-items:center;padding:6px 12px;border-radius:6px;font-size:14px;color:var(--ink-2);text-decoration:none;white-space:nowrap;flex:none}
 .seg .seg-link:hover{color:var(--ink)}
 .seg .seg-link:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
@@ -743,13 +744,13 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
       <button type="button" data-v="lo" aria-pressed="true">Simple</button>
       <button type="button" data-v="mid" aria-pressed="false">Mid-range</button>
       <button type="button" data-v="hi" aria-pressed="false">Premium</button>
-      <button type="button" data-v="trim" aria-pressed="false">Trimmed</button>
+      <span class="seg-group"><button type="button" data-v="mine" aria-pressed="false">My plan</button><button type="button" data-v="trim" aria-pressed="false">Trimmed</button></span>
     </div>
     <div class="seg" id="area" role="group" aria-label="Wedding location">
       <button type="button" data-v="mm" aria-pressed="true">Metro Manila</button>
       <button type="button" data-v="prov" aria-pressed="false">Province</button>
     </div>
-    <span class="help">Suggested costs use 2026 Metro Manila price guides and scale with your guest count. Province lowers them about 30%, since provincial weddings often cost 20–40% less. Type your own quotes on any item to replace them. Trimmed is your leaner plan: Simple prices, plus any trimmed amounts you set on a line. Lines you haven’t trimmed keep your full-plan amount.</span>
+    <span class="help">Suggested costs use 2026 Metro Manila price guides and scale with your guest count. Province lowers them about 30%, since provincial weddings often cost 20–40% less. Simple, Mid-range and Premium show the price guide only, so you can compare. My plan uses your own amounts, with Simple prices where you haven’t set one. Trimmed is your leaner version of My plan: lines you haven’t trimmed keep their My plan amount.</span>
   </div>
 
   <div class="toolbar">
@@ -1460,9 +1461,11 @@ function heartBurst(anchor){
   setTimeout(() => b.remove(), 1300);
 }
 const TIERS = ["lo", "mid", "hi"];
-const TIER_LABEL = {lo:"simple", mid:"mid-range", hi:"premium", trim:"simple"};
-const PLAN_TIERS = [...TIERS, "trim"];
+const TIER_LABEL = {lo:"simple", mid:"mid-range", hi:"premium", mine:"simple", trim:"simple"};
+const PLAN_TIERS = [...TIERS, "mine", "trim"];
 const isTrim = () => settings.tier === "trim";
+const isGuide = () => TIERS.includes(settings.tier);   // price guide only: your own amounts are left out
+const GUIDE_NAME = {lo:"Simple", mid:"Mid-range", hi:"Premium"};
 const guideText = id => { const g = GUIDE[id]; return g ? Object.values(g).flat().join(" ") : ""; };
 
 const WHO = ["", "Bride", "Groom", "Both of us", "Family", "Coordinator", "Sponsors"];
@@ -1524,12 +1527,12 @@ const trimUnitOf = c => (c.trim != null || c.trimUnit) ? c.trimUnit : c.unit;
 function costFields(c){
   const g = guestCount();
   const tot = (v, u) => v == null ? null : u === "guest" ? Math.round(v * g) : v;
-  const full = tot(c.est, c.unit), trim = tot(c.trim, c.trimUnit), t = isTrim();
+  const full = tot(c.est, c.unit), trim = tot(c.trim, c.trimUnit), t = isTrim(), guide = isGuide();
   const useTrim = t && trim != null;
   return {
-    est: useTrim ? trim : full, estFull: full, estTrim: trim, trimSet: c.trim != null,
+    est: guide ? null : useTrim ? trim : full, estFull: full, estTrim: trim, trimSet: c.trim != null,
     inVal: t ? c.trim : c.est, inUnit: t ? trimUnitOf(c) : c.unit,
-    perEff: useTrim ? (c.trimUnit === "guest" ? c.trim : null) : (c.unit === "guest" ? c.est : null),
+    perEff: guide ? null : useTrim ? (c.trimUnit === "guest" ? c.trim : null) : (c.unit === "guest" ? c.est : null),
   };
 }
 function merged(){
@@ -1596,20 +1599,20 @@ function suggested(it, tier){
   const c = !it.custom && COST[it.id];
   if (!c || !c.v) return 0;
   tier = tier || settings.tier;
-  let v = c.v[tier === "trim" ? 0 : TIERS.indexOf(tier)] * unitCount(c);
+  let v = c.v[TIERS.includes(tier) ? TIERS.indexOf(tier) : 0] * unitCount(c);
   let adjusted = false;
   if (c.scale && sizeFactor() !== 1){ v *= sizeFactor(); adjusted = true; }
   if (areaApplies(it, c)){ v *= 0.7; adjusted = true; }
   return adjusted ? Math.round(v / 100) * 100 : v;
 }
 const estimateOf = it => it.est != null ? it.est : suggested(it);
-// Total for the full plan (at the chosen prices, or Simple when Trimmed is on) or for the Trimmed plan.
+// Total for My plan (your amounts, Simple prices elsewhere) or for the Trimmed plan.
 function planTotal(trim){
   let t = 0;
   for (const i of merged()){
     if (i.hidden || (COST[i.id] && COST[i.id].incl) || isSep(i)) continue;
-    const full = i.estFull != null ? i.estFull : suggested(i, isTrim() || trim ? "lo" : settings.tier);
-    t += trim && i.estTrim != null ? i.estTrim : full;
+    const mine = i.estFull != null ? i.estFull : suggested(i, "lo");
+    t += trim && i.estTrim != null ? i.estTrim : mine;
   }
   return t;
 }
@@ -1710,6 +1713,7 @@ function renderSummary(items, wi){
   bb.classList.toggle("over", !!B && spent > B);
   const sub = $("s-budget-sub"); sub.replaceChildren();
   if (isTrim()) sub.append(document.createTextNode("Trimmed plan · "));
+  else if (isGuide()) sub.append(document.createTextNode(GUIDE_NAME[settings.tier] + " price guide · "));
   sub.append(document.createTextNode(peso(spent) + " spent so far · "));
   if (!B) sub.append(document.createTextNode("Set your budget below to compare."));
   else if (planned > B){ const w = document.createElement("span"); w.className = "warn-text"; w.textContent = "Estimate is " + peso(planned - B) + " over budget"; sub.append(w); }
@@ -1941,7 +1945,7 @@ function patchRow(r, it, wi){
     setField(r.f.notes, it.notes, it.id);
     setField(r.f.est, it.inVal != null ? fmtNum(it.inVal) : "", it.id);
     setField(r.f.unit, it.inUnit, it.id);
-    r.el.querySelector(".est-lab").textContent = isTrim() ? "Trimmed estimate (₱)" : "Estimated cost (₱)";
+    r.el.querySelector(".est-lab").textContent = estLabel("Estimated cost (₱)");
     setField(r.f.actual, it.actual != null ? fmtNum(it.actual) : "", it.id);
     setField(r.f.due, it.due, it.id);
     setField(r.f.who, it.who, it.id);
@@ -2110,12 +2114,12 @@ function renderBudget(items, wi){
   // headline figures
   const stats = $("bud-stats"); stats.replaceChildren();
   const stat = (k, v, cls) => { const d = el("div", "bud-stat"); d.append(el("p", "k", k), el("p", "v" + (cls ? " " + cls : ""), v)); stats.append(d); };
-  stat(isTrim() ? "Expected cost, trimmed" : "Expected cost", peso(expT));
+  stat(isTrim() ? "Expected cost, trimmed" : isGuide() ? "Expected cost, " + TIER_LABEL[settings.tier] + " guide" : "Expected cost", peso(expT));
   stat("Spent so far", peso(spentT));
   stat("Your budget", B ? peso(B) : "Not set");
   if (B) stat(expT > B ? "Over budget" : "Left in budget", peso(Math.abs(B - expT)), expT > B ? "warn-text" : "");
-  if (isTrim()) stat("Full plan", peso(planTotal(false)));
-  else if (anyTrim()) stat("Trimmed plan", peso(planTotal(true)));
+  if (!settings.tier || settings.tier !== "mine") stat("My plan", peso(planTotal(false)));
+  if (!isTrim() && anyTrim()) stat("Trimmed plan", peso(planTotal(true)));
   if (sepT) stat("Honeymoon (separate)", peso(sepT));
 
   // where the money goes
@@ -2169,6 +2173,7 @@ function renderBudget(items, wi){
       const c = COST[r.it.id];
       const perTxt = r.it.perEff != null ? ", " + peso(r.it.perEff) + " per guest" : "";
       if (isTrim() && r.it.trimSet) nameTd.append(el("span", "src", "Trimmed" + perTxt));
+      else if (isTrim() && r.own) nameTd.append(el("span", "src", "My plan" + perTxt));
       else if (r.own) nameTd.append(el("span", "src", "Your estimate" + perTxt));
       else if (c && c.unit === "guest") nameTd.append(el("span", "src", `Suggested, ${settings.guests} guests`));
       else if (c && c.rough) nameTd.append(el("span", "src", "Rough estimate"));
@@ -2197,26 +2202,32 @@ function renderBudget(items, wi){
   t.append(tf);
   $("bud-note").textContent = "Expected cost uses your own estimate where you’ve entered one, otherwise the suggested cost. Items whose cost is counted under another item, or that are usually free, aren’t listed. Select an item to add what you’ve paid, your own estimate, or notes." + (ui.filter !== "all" || q ? " The table is filtered; the totals still cover every item." : "");
 }
+const estLabel = mine => isTrim() ? "Trimmed estimate (₱)" : isGuide() ? "My plan estimate (₱)" : mine;
 function estPlaceholder(it, sug){
   if (isTrim() && it.inVal == null){
     const c = clean(cur(it.id)), v = c.est != null ? c.est : it.inUnit === "guest" ? null : sug;
-    return v > 0 ? "Full plan: " + fmtNum(v) : it.inUnit === "guest" ? "Per guest" : "0";
+    return v > 0 ? "My plan: " + fmtNum(v) : it.inUnit === "guest" ? "Per guest" : "0";
   }
   if (it.inUnit === "guest") return "Per guest";
   return sug > 0 ? fmtNum(sug) + " suggested" : "0";
 }
 // Plain-language lines under an estimate: the per-guest maths, and the other plan's amount.
 function estLines(it){
-  const out = [], g = guestCount();
+  const out = [], g = guestCount(), c = clean(cur(it.id));
+  if (isGuide()){
+    if (it.estFull != null) out.push(GUIDE_NAME[settings.tier] + " shows the price guide only. My plan: " + peso(it.estFull) + (c.unit === "guest" ? " (" + peso(c.est) + " per guest)" : "") + ".");
+    if (it.trimSet) out.push("Trimmed plan: " + peso(it.estTrim) + ".");
+    return out;
+  }
   if (it.perEff != null) out.push(peso(it.perEff) + " per guest × " + g + " guests = " + peso(it.est) + ".");
   if (isTrim()){
-    if (it.trimSet){ const f = it.estFull != null ? it.estFull : suggested(it, "lo"); out.push("Full plan: " + peso(f) + "."); }
-    else out.push("Not trimmed, so the Trimmed plan uses your full-plan amount. Type an amount here to trim it.");
+    if (it.trimSet){ const f = it.estFull != null ? it.estFull : suggested(it, "lo"); out.push("My plan: " + peso(f) + "."); }
+    else out.push("Not trimmed, so Trimmed uses your My plan amount. Type an amount here to trim it.");
   } else if (it.trimSet) out.push("Trimmed plan: " + peso(it.estTrim) + ".");
   return out;
 }
 function estField(it, sid, sug){
-  const lab = el("label", "f"); lab.append(el("span", null, isTrim() ? "Trimmed estimate (₱)" : "Your estimate (₱)"));
+  const lab = el("label", "f"); lab.append(el("span", null, estLabel("Your estimate (₱)")));
   const wrap = el("div", "est-in");
   const inp = el("input"); inp.id = "b-est-" + sid; inp.dataset.bf = "est"; inp.setAttribute("inputmode", "decimal"); inp.autocomplete = "off";
   inp.value = it.inVal != null ? fmtNum(it.inVal) : ""; inp.placeholder = estPlaceholder(it, sug);
