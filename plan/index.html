@@ -465,7 +465,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .sel .pal-dots i{width:14px;height:14px}
 .look-group .look-row .seg{justify-self:stretch;justify-content:flex-start;width:100%}
 .budget{display:flex;flex-direction:column;gap:18px}
-.exp{margin:18px 0 6px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.exp-box{margin:18px 0 6px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
 .exp-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:10px}
 .exp-title{font-size:18px;margin:0}
 .exp-add{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr) auto;gap:10px;align-items:end}
@@ -816,7 +816,7 @@ button.g-gchip[aria-pressed="true"]{background:var(--accent-soft);border-color:t
           <p class="gh-meta" id="bud-meta"></p>
         </div>
         <div class="bud-stats" id="bud-stats"></div>
-        <section class="exp" id="exp-box" aria-labelledby="exp-title">
+        <section class="exp-box" id="exp-box" aria-labelledby="exp-title">
           <div class="exp-head">
             <h3 class="gh-title exp-title" id="exp-title">Expenses</h3>
             <p class="gh-meta" id="exp-meta">Add what you’ve paid. Each one goes to its budget line by itself, and you can change it.</p>
@@ -5468,16 +5468,18 @@ function applyData(d){
     if (d.expenses !== undefined) eState = d.expenses || {};
   } catch (e) {}
 }
+let localRev;  // the Sheet version this device's saved copy came from (undefined for copies saved before Jan 2027)
 function loadLocalData(){
   let d = null;
   try { const r = localStorage.getItem(LOCAL_KEY); if (r) d = JSON.parse(r); } catch (e) { d = null; }
+  localRev = d ? d.syncRev : undefined;
   if (!d) d = {settings:SEED.settings, items:SEED.items, suppliers:SEED.suppliers};
   applyData(d);
 }
 let persistT = 0;
 function persistLocal(){
   clearTimeout(persistT);
-  persistT = setTimeout(() => { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(snapshot())); } catch (e) {} }, 300);
+  persistT = setTimeout(() => { try { localStorage.setItem(LOCAL_KEY, JSON.stringify({...snapshot(), syncRev:sync.rev})); } catch (e) {} }, 300);
   // only push when something really changed, so merely opening the page never overwrites newer Sheet data
   let cur = ""; try { cur = JSON.stringify(snapshot()); } catch (e) {}
   if (applying || lastSnap === null) { lastSnap = cur; return; }
@@ -5540,8 +5542,8 @@ function endApplying(){ applying = false; if (syncEntourage() && mode === "local
 const BASE_KEY = "cwp-sync-base-v1";
 let syncBase = null;
 try { const r = JSON.parse(localStorage.getItem(BASE_KEY) || "null"); if (r && r.rev && r.rev === sync.rev) syncBase = r.data; } catch (e) {}
-function setBase(){
-  try { const d = JSON.parse(JSON.stringify(snapshot())); syncBase = d; localStorage.setItem(BASE_KEY, JSON.stringify({rev:sync.rev, data:d})); } catch (e) {}
+function setBase(from){
+  try { const d = JSON.parse(JSON.stringify(from || snapshot())); syncBase = d; localStorage.setItem(BASE_KEY, JSON.stringify({rev:sync.rev, data:d})); } catch (e) {}
 }
 const COLLS = ["items", "suppliers", "roles", "guests", "extras", "expenses"];
 function mergeData(base, local, remote){
@@ -5557,7 +5559,8 @@ function mergeData(base, local, remote){
   }
   const BS = (base && base.settings) || null, LS = local.settings || {}, OS = out.settings = out.settings || {};
   for (const k of Object.keys(LS)){
-    if (BS ? !same(LS[k], BS[k]) : sDirty.has(k)) OS[k] = LS[k];
+    const blank = v => v === undefined || v === null || v === "";
+    if (BS ? !(same(LS[k], BS[k]) || (blank(LS[k]) && blank(BS[k]))) : sDirty.has(k)) OS[k] = LS[k];
   }
   return out;
 }
@@ -5572,7 +5575,8 @@ async function syncPush(){
       applying = true; applyData(JSON.parse(JSON.stringify(data))); lastSnap = null; renderAll();
       setTimeout(endApplying, 600);
     }
-    const j = await syncCall("push", data); sync.rev = j.rev; saveSyncCfg(); setBase(); syncLabel("Sheet: synced");
+    const sent = JSON.parse(JSON.stringify(data));
+    const j = await syncCall("push", sent); sync.rev = j.rev; saveSyncCfg(); setBase(sent); if (mode === "local") persistLocal(); syncLabel("Sheet: synced");
   }
   catch (e) { sync.dirty = true; syncLabel("Sheet: " + syncWhy(e)); pushT = setTimeout(syncPush, 15000); }
   sync.busy = false;
@@ -5617,6 +5621,15 @@ function setupSyncButton(){
     }
   });
   document.body.appendChild(syncBtn);
+  /* Another tab (or an older copy of the planner) may have saved its own data over this device's
+     copy. If the copy isn't from the Sheet version this device last synced, don't trust it:
+     take the Sheet's copy, and if anything is edited before that arrives, send only those edits. */
+  if (sync.url && localRev !== sync.rev){
+    sync.rev = null;
+    try { syncBase = JSON.parse(JSON.stringify(snapshot())); } catch (e) { syncBase = null; }
+  }
+  // when another tab saves to or loads from the Sheet, catch up too
+  window.addEventListener("storage", e => { if (e.key === SYNC_KEY && sync.url) syncPull(); });
   if (sync.url) syncPull();
   setInterval(() => { if (!document.hidden) syncPull(); }, 30000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) syncPull(); });
